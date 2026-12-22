@@ -8,10 +8,10 @@
 class TestRequest : public ::testing::Test
 {
 public:
-    void SetUp() override
-    {
+    TestRequest() : request { new QNetworkAccessManager } { }
+    ~TestRequest() { request.networkAccessManager()->deleteLater(); }
 
-    }
+    void SetUp() override { }
 
     void TearDown() override
     {

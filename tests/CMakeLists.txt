@@ -1,21 +1,7 @@
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Qml Core Network Test)
 
-#if (WIN32)
-#    if (NOT EXISTS ${CMAKE_SOURCE_DIR}/tests/googletest/.git)
-#        find_package(Git)
-#        if (GIT_FOUND)
-#            execute_process(COMMAND ${GIT_EXECUTABLE} submodule update --init
-#                --recursive
-#            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/tests/googletest/
-#            RESULT_VARIABLE GOOGLE_TEST_OK)
-#        if(NOT GOOGLE_TEST_OK EQUAL "0")
-#            message(FATAL_ERROR "Could not update submodule googletest, aborting")
-#        endif()
-#        endif()
-#    endif()
-
-#    # Building googletest as object library
-#    set(gtest_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/googletest/googletest)
+add_subdirectory(googletest/)
+# set(gtest_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/googletest/googletest)
 #    set(gmock_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/googletest/googlemock)
 #    add_library(googletest OBJECT
 #        ${gtest_SOURCE_DIR}/src/gtest-all.cc
@@ -27,7 +13,6 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Qml Core Network Test)
 #        ${gmock_SOURCE_DIR}
 #        ${gmock_SOURCE_DIR}/include
 #    )
-#endif()
 
 enable_testing()
 
@@ -46,7 +31,12 @@ function(add_new_gtest testname)
             Qt${QT_VERSION_MAJOR}::Network
             gtest
             gmock
-            QmlHttpRequest
+            QMLHttpRequest
+        )
+        message(STATUS "dir: " ${CMAKE_BINARY_DIR}/QMLHttpRequest/)
+        target_link_directories(${testname} PRIVATE
+            ${CMAKE_BINARY_DIR}
+            ${CMAKE_BINARY_DIR}/QMLHttpRequest/
         )
         target_include_directories(${testname} PRIVATE ../src)
     else()

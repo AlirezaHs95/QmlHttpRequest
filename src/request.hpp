@@ -163,6 +163,10 @@ private:
 
 }
 
+inline bool operator==(const QJSValue& left, const QJSValue& right)
+{
+    return left.equals(right);
+}
 bool operator!=(const QJSValue& left, const QJSValue& right);
 
 #endif // REQUEST_HPP

@@ -7,7 +7,12 @@
 #include "request.hpp"
 
 class QmlHttpRequestTestable : public qhr::QmlHttpRequest
-{ };
+{
+public:
+    QmlHttpRequestTestable()
+        : qhr::QmlHttpRequest(new QNetworkAccessManager) { }
+    ~QmlHttpRequestTestable() { networkAccessManager()->deleteLater(); }
+};
 
 class TestQmlHttpRequest : public ::testing::Test
 {

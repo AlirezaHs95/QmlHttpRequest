@@ -32,7 +32,7 @@
 
 namespace qhr {
 
-class QmlHttpRequest : public QObject
+class QHR_EXPORT QmlHttpRequest : public QObject
 {
     Q_OBJECT
     QML_ELEMENT

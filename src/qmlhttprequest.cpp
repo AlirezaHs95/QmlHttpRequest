@@ -1,8 +1,6 @@
 #include "qmlhttprequest.hpp"
 #include "request.hpp"
 
-#include "config.hpp"
-
 namespace qhr {
 
 /*!
