@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.30)
 
+#
+# Set up project metadata and init project
+#
 include(cmake/ProjectMetadata.cmake)
 setupProjectMetadata()
-message(STATUS "${PROJECT_NAME} version ${PROJECT_VERSION}")
 
 project(${PROJECT_NAME}
     VERSION ${PROJECT_VERSION}
@@ -16,21 +18,24 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
-configure_file(${CMAKE_CURRENT_SOURCE_DIR}/config.hpp.in
-    ${CMAKE_CURRENT_BINARY_DIR}/src/config.hpp
-)
 
+#
+# Project variables and options
+#
 set(QHR_ENABLE_TESTING
     ON
     CACHE BOOL "Enable unit testing. Note that Google test library must be
     installed on properly configrued on your sysytem"
 )
+option(ENABLE_SANITIZERS "Enable Clang sanitizers" ON)
+option(ENABLE_CLANG_TIDY "Enable Clang Tidy" ON)
 
-include_directories(
-    ${CMAKE_CURRENT_BINARY_DIR}/src
-    ${CMAKE_CURRENT_SOURCE_DIR}/src
-)
+set(MAIN_TARGET_NAME ${PROJECT_NAME})
 
+
+#
+# Set up project target and find required packages
+#
 find_package(QT NAMES Qt6 Qt5)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Network Qml)
 
@@ -47,7 +52,7 @@ set(SOURCE_FILES
 )
 
 if(QT_VERSION_MAJOR EQUAL 6)
-    qt_add_qml_module(${PROJECT_NAME}
+    qt_add_qml_module(${MAIN_TARGET_NAME}
         URI "QMLHttpRequest"
         OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/QMLHttpRequest
         RESOURCE_PREFIX ":/qt/qml/"
@@ -57,17 +62,39 @@ if(QT_VERSION_MAJOR EQUAL 6)
             ${SOURCE_FILES}
         )
 else()
-    add_library(${PROJECT_NAME} SHARED
+    add_library(${MAIN_TARGET_NAME} SHARED
         ${SOURCE_FILES}
     )
 endif()
 
-target_compile_definitions(${PROJECT_NAME} PRIVATE QMLHTTPREQUEST_LIBRARY)
-target_link_libraries(${PROJECT_NAME} PUBLIC
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/config.hpp.in
+    ${CMAKE_CURRENT_BINARY_DIR}/src/config.hpp
+)
+
+#
+# Subdirectories and cmake scripts
+#
+include(cmake/ClangTidy.cmake)
+include(cmake/ClangSanitizers.cmake)
+
+setupClangTidy(${MAIN_TARGET_NAME})
+enableClangSanitizers(${MAIN_TARGET_NAME})
+
+
+#
+# Target (or global) properties
+#
+include_directories(
+    ${CMAKE_CURRENT_BINARY_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_compile_definitions(${MAIN_TARGET_NAME} PRIVATE QMLHTTPREQUEST_LIBRARY)
+target_link_libraries(${MAIN_TARGET_NAME} PUBLIC
     Qt${QT_VERSION_MAJOR}::Core
     Qt${QT_VERSION_MAJOR}::Network
     Qt${QT_VERSION_MAJOR}::Qml
 )
+
 
 if (QHR_ENABLE_TESTING)
     # Add tests subdirectory

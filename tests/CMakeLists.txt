@@ -33,7 +33,6 @@ function(add_new_gtest testname)
             gmock
             QMLHttpRequest
         )
-        message(STATUS "dir: " ${CMAKE_BINARY_DIR}/QMLHttpRequest/)
         target_link_directories(${testname} PRIVATE
             ${CMAKE_BINARY_DIR}
             ${CMAKE_BINARY_DIR}/QMLHttpRequest/
