@@ -29,8 +29,10 @@ namespace qhr {
 Request::Request(QNetworkAccessManager* nam, int timeout)
     : mNam(nam), mMethodName(""), mMethod(Method::INVALID), mNReply(nullptr)
 {
-    if (timeout != 0) {
+    if (timeout > 0) {
         mNRequest.setTransferTimeout(timeout);
+    } else if (nam->transferTimeout() > 0) {
+        mNRequest.setTransferTimeout(nam->transferTimeout());
     }
 }
 
