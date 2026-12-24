@@ -1,0 +1,35 @@
+# Agent guide for QMLHttpRequest
+
+## Project overview
+
+QMLHttpRequest gives Qt applications a familiar `XMLHttpRequest`-style API with capabilities missing from QML's built-in implementation. The `QmlHttpRequest` singleton creates asynchronous HTTP requests with configurable timeouts, multipart file uploads, upload and download progress callbacks, and cancellation.
+
+## Where to start
+
+- Start with the architecture, terminology, and recorded platform coverage in the [project overview](docs/project_overview.md). See the [README](README.md) for integration and usage examples. Confirm exact QML names and behavior against the code when updating an example.
+- For QML registration, request creation, and shared network settings, read [qmlhttprequest.hpp](src/qmlhttprequest.hpp) and [qmlhttprequest.cpp](src/qmlhttprequest.cpp). The Qt 6 import URI is `QMLHttpRequest`, and the singleton is named `QmlHttpRequest`.
+- For the public request API, start with the properties and invokable methods in [request.hpp](src/request.hpp). Trace state transitions, body encoding, and reply callbacks in [request.cpp](src/request.cpp). The internal response data is defined in [response.hpp](src/response.hpp).
+- Check the root [CMakeLists.txt](CMakeLists.txt) for build requirements and options. Read the [test configuration](tests/CMakeLists.txt), [request tests](tests/tst_request.cpp), and [singleton tests](tests/tst_qmlhttprequest.cpp) for existing coverage.
+
+## Developer guidelines
+
+Read and follow the [Core C++ Guidelines](docs/developer-guide/core_guidelines.md) and the applicable topic guides linked from its guide map when writing or reviewing changes. In particular, consult the guides on [public API design](docs/developer-guide/interfaces_and_public_api_design.md), [resource management](docs/developer-guide/resource_management.md), and [concurrency and callbacks](docs/developer-guide/concurrency_and_multithreading.md) when changing request behavior. Use the repository's [clang-format](.clang-format) and [clang-tidy](.clang-tidy) configurations for changed C++ code. Document changes to public contracts as described in the [documentation guide](docs/developer-guide/documentation.md).
+
+## Constraints
+
+- Keep changes within the task scope. Preserve existing user edits and avoid unrelated refactors, formatting churn, dependency updates, and generated files.
+- Preserve the QML import URI, singleton name, properties, invokable methods, callback signatures, and observable request behavior unless the task calls for a contract change. Update affected examples and tests when the contract changes.
+- Keep HTTP operations asynchronous. When changing reply or callback handling, check Qt object ownership, thread affinity, and whether a QML callback can re-enter the request. Verify cleanup and final state on success, error, timeout, and abort for the paths you touch.
+- Use C++23 with the project's CMake and Qt dependencies. Check version-specific registration when touching shared Qt code, and report only compatibility that you verified or that the project documents as verified.
+
+## Build and verification
+
+Use CMake 3.30 or later, a C++23 compiler, and a Qt kit with Core, Network, and QML. Tests also require Qt Test and the [GoogleTest submodule](.gitmodules). Initialize it with `git submodule update --init tests/googletest` if needed. Add `-DCMAKE_PREFIX_PATH=<qt-kit-prefix>` if CMake needs help finding Qt.
+
+```sh
+cmake -S . -B build/agent-check -DQHR_ENABLE_TESTING=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/agent-check --config Debug
+ctest --test-dir build/agent-check/tests -C Debug --output-on-failure
+```
+
+Run CTest from the build's `tests` directory because that is where the project enables testing. For a build without the test dependencies, configure with `-DQHR_ENABLE_TESTING=OFF`. CMake enables clang-tidy and sanitizers by default. If the local toolchain requires a fallback, use `-DENABLE_CLANG_TIDY=OFF` or `-DENABLE_SANITIZERS=OFF` for that build. Report which checks ran and any that were blocked.
