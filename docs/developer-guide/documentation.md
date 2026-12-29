@@ -15,6 +15,7 @@ See the [Core C++ Guidelines](core_guidelines.md).
 
 - **Scope.** Use Doxygen for interfaces, classes, and methods that need documentation, especially those exposed to callers.
 - **Block format.** Start with `/*!`, include a concise `\brief`, and end with `*/`.
+- **Method spacing.** When a method's Doxygen comment follows another method declaration, leave one blank line between that declaration and the comment. Keep the comment directly above the method it documents.
 - **Multiline blocks.** Put `/*!` on its own line with no text after it. Start `\brief` on the next line, prefix each content line with `*`, and put `*/` on its own line.
 
 | Declaration | Where to put the comment |
@@ -41,6 +42,7 @@ See the Doxygen manual for [comment blocks](https://www.doxygen.nl/manual/docblo
 ```cpp
 #include <cstddef>
 
+
 /*!
  * \brief Tracks the next byte in a bounded view.
  * \invariant The position is at or before the end of the view.
@@ -50,7 +52,7 @@ class ByteCursor
 public:
     explicit ByteCursor(std::size_t viewSize);
 
-    std::size_t position() const { return m_position; }
+    std::size_t position() const;
 
     /*!
      * \brief Skips bytes without reading them.
@@ -65,6 +67,11 @@ private:
     /*! \brief One-past-the-end offset relative to the start of the view. */
     std::size_t m_endOffset;
 };
+
+inline std::size_t ByteCursor::position() const
+{
+    return m_position;
+}
 ```
 
 ## Implementation comments

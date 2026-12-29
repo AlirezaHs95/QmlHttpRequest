@@ -1,4 +1,5 @@
 #include <QTest>
+#include <QCoreApplication>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -37,10 +38,4 @@ TEST_F(TestRequest, TestSetRequestHeader)
     request.open("GET", QUrl("https://fake.com"));
     request.setRequestHeader("Content-type", "application-json");
     ASSERT_STREQ(request.requestHeader("Content-type").constData(), "application-json");
-}
-
-int main(int argc, char* argv[])
-{
-    ::testing::InitGoogleMock(&argc, argv);
-    return RUN_ALL_TESTS();
 }

@@ -14,6 +14,7 @@ See the [Core C++ Guidelines](core_guidelines.md).
 
 | Entity | Convention | Examples |
 | --- | --- | --- |
+| Source file names | snake_case with `.hpp`/`.cpp` for C++ files and `.h`/`.c` for C files | `file_logger.hpp/.cpp`
 | Namespaces | camelCase for each namespace name | `inventory::stockPolicies` |
 | Classes, structs, enum types, type aliases, and concepts | PascalCase | `Inventory`, `StockLevel`, `ItemList`, `Sortable` |
 | Enumerators | PascalCase within the enum's scope | `StockLevel::OutOfStock` |
@@ -37,6 +38,7 @@ Use `#pragma once` before includes and declarations in each C++ header.
 - **Direct dependencies.** Include the headers the file directly depends on.
 - **Matching header.** In an implementation file, put its matching header first in the project group so missing dependencies in that header surface early.
 - **Group spacing.** Follow the order in the table, omit empty groups, and leave exactly one blank line between groups.
+- **After the includes.** In headers and source files, leave exactly two blank lines between the final include group and the next line of code or documentation.
 - **Within each group.** Order headers by the length of the path inside the quotes or angle brackets, longest first. The matching header keeps its first position.
 
 | Order | Header group | Example |

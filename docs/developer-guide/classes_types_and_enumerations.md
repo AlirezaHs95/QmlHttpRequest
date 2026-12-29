@@ -22,7 +22,8 @@ See the [Core C++ Guidelines](core_guidelines.md).
 
 - **Avoid unnecessary classes.** Use a class when it protects an invariant, manages a resource's lifetime, coordinates state across dependent calls, provides needed polymorphism, or satisfies a framework requirement. Prefer free functions for stateless operations and plain `struct` types for records with independent fields. Pass arguments directly when they are needed for a single call.
 - **Keep the member interface small.** Use a member function when the operation needs direct access to the representation or must be a member. Use a free function for operations that work through the public interface.
-- **Keep read-only getters explicit.** Specify the return type and mark the getter `const`. Define simple out-of-class getters in the header as `inline`.
+- **Method placement.** Declare methods inside the class and define their bodies outside it. Put inline definitions after the class in the same header and non-inline definitions in the corresponding `.cpp` file. For templates that callers instantiate, keep the out-of-class definitions visible in the header.
+- **Keep read-only getters explicit.** Specify the return type and mark the getter `const`. Mark simple header-defined getters `inline`.
 
 See the [public API guide on types and parameters](interfaces_and_public_api_design.md#types-and-parameters).
 
@@ -35,9 +36,9 @@ See the [public API guide on types and parameters](interfaces_and_public_api_des
 
 This type establishes the ordering of its bounds when constructed. Its members support ordinary value semantics, so it needs no custom copy, move, or destruction logic.
 
-```cpp
-#include <stdexcept>
+In `closed_interval.hpp`, the class declaration is followed by the inline definitions.
 
+```cpp
 /*!
  * \brief Represents an interval that includes both endpoints.
  * \invariant The lower endpoint is less than or equal to the upper endpoint.
@@ -49,14 +50,7 @@ public:
      * \brief Constructs an interval from its inclusive endpoints.
      * \throws std::invalid_argument if lower is greater than upper.
      */
-    ClosedInterval(int lower, int upper)
-        : m_lower { lower }
-        , m_upper { upper }
-    {
-        if (lower > upper) {
-            throw std::invalid_argument("lower endpoint exceeds upper endpoint");
-        }
-    }
+    ClosedInterval(int lower, int upper);
 
     int lower() const noexcept;
     int upper() const noexcept;
@@ -79,6 +73,24 @@ inline int ClosedInterval::upper() const noexcept
 inline bool contains(const ClosedInterval& interval, int value) noexcept
 {
     return interval.lower() <= value && value <= interval.upper();
+}
+```
+
+In `closed_interval.cpp`, the constructor validates the bounds.
+
+```cpp
+#include "closed_interval.hpp"
+
+#include <stdexcept>
+
+
+ClosedInterval::ClosedInterval(int lower, int upper)
+    : m_lower { lower }
+    , m_upper { upper }
+{
+    if (lower > upper) {
+        throw std::invalid_argument("lower endpoint exceeds upper endpoint");
+    }
 }
 ```
 
@@ -122,6 +134,7 @@ The decoder rejects unknown byte codes. The name lookup handles unnamed values a
 #include <type_traits>
 #include <optional>
 #include <cstdint>
+
 
 enum class RecordKind : std::uint8_t {
     Item = 1,
