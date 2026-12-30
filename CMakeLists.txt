@@ -50,13 +50,9 @@ set(SOURCE_FILES
     src/http_request.cpp
     src/http_response.hpp
     src/http_response.cpp
-    src/qmlhttprequest_global.hpp
-    src/request.hpp
-    src/request.cpp
-    src/qmlhttprequest.hpp
-    src/qmlhttprequest.cpp
-    src/response.hpp
-    src/response.cpp
+    src/qml_http_request_global.hpp
+    src/qml_http_request.hpp
+    src/qml_http_request.cpp
 )
 
 if(QT_VERSION_MAJOR EQUAL 6)
@@ -65,10 +61,14 @@ if(QT_VERSION_MAJOR EQUAL 6)
         OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/QMLHttpRequest
         RESOURCE_PREFIX ":/qt/qml/"
         SHARED
+        CLASS_NAME QMLHttpRequestPlugin
+        NO_GENERATE_PLUGIN_SOURCE
+        NO_PLUGIN_OPTIONAL
         VERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
         SOURCES
             ${SOURCE_FILES}
         )
+    target_sources(${MAIN_TARGET_NAME}plugin PRIVATE src/qml_http_request_plugin.cpp)
 else()
     add_library(${MAIN_TARGET_NAME} SHARED
         ${SOURCE_FILES}

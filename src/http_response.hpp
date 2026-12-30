@@ -1,6 +1,6 @@
 #pragma once
 
-#include "qmlhttprequest_global.hpp"
+#include "qml_http_request_global.hpp"
 
 #include <QNetworkReply>
 #include <QJsonDocument>

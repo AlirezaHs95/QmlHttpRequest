@@ -2,14 +2,14 @@
 
 ## Project overview
 
-QMLHttpRequest gives Qt applications a familiar `XMLHttpRequest`-style API with capabilities missing from QML's built-in implementation. The `QmlHttpRequest` singleton creates asynchronous HTTP requests with configurable timeouts, multipart file uploads, upload and download progress callbacks, and cancellation.
+QMLHttpRequest gives Qt applications a familiar `XMLHttpRequest`-style API with capabilities missing from QML's built-in implementation. The `QMLHttpRequest` JavaScript constructor creates requests that support asynchronous HTTP transfers, configurable timeouts, multipart file uploads, upload and download progress, and cancellation.
 
 ## Where to start
 
 - Start with the architecture, terminology, and recorded platform coverage in the [project overview](docs/project_overview.md). See the [README](README.md) for integration and usage examples. Confirm exact QML names and behavior against the code when updating an example.
-- For QML registration, request creation, and shared network settings, read [qmlhttprequest.hpp](src/qmlhttprequest.hpp) and [qmlhttprequest.cpp](src/qmlhttprequest.cpp). The Qt 6 import URI is `QMLHttpRequest`, and the singleton is named `QmlHttpRequest`.
-- For the public request API, start with the properties and invokable methods in [request.hpp](src/request.hpp). Trace state transitions, body encoding, and reply callbacks in [request.cpp](src/request.cpp). The internal response data is defined in [response.hpp](src/response.hpp).
-- Check the root [CMakeLists.txt](CMakeLists.txt) for build requirements and options. Read the [test configuration](tests/CMakeLists.txt), [request tests](tests/tst_request.cpp), and [singleton tests](tests/tst_qmlhttprequest.cpp) for existing coverage.
+- For QML registration, request creation, and the public request API, read [qml_http_request.hpp](src/qml_http_request.hpp) and [qml_http_request.cpp](src/qml_http_request.cpp). QML code imports `QMLHttpRequest` and creates a request with `new QMLHttpRequest(options)`.
+- For internal request and response data, read [http_request.hpp](src/http_request.hpp) and [http_response.hpp](src/http_response.hpp). Trace transfer state and completion in [http_reply.cpp](src/http_reply.cpp).
+- Check the root [CMakeLists.txt](CMakeLists.txt) for build requirements and options. Read the [test configuration](tests/CMakeLists.txt), [request tests](tests/tst_http_request.cpp), and [QML facade tests](tests/tst_qml_http_request.cpp) for existing coverage.
 
 ## Developer guidelines
 
@@ -24,20 +24,22 @@ Read and follow the [Core C++ Guidelines](docs/developer-guide/core_guidelines.m
 
 ## Git commit messages
 
-Start the commit subject with one of these prefixes.
+The commit message should be descriptive and explanatory enough with covering all major change categories, yet not specifying small, minute details. 
 
-- `feat:` for new features or functionality
-- `refac:` for refactoring existing functionality
-- `fix:` for bug fixes
-- `tests:` for test changes
-- `build:` for changes to build scripts or systems
-- `doc:` for changes to documentation files, excluding source code documentation
-- `depend:` for updating a dependency module
-
-If multiple prefixes apply, use the one that describes the majority of the changes.
-Keep the subject line under 73 characters, including the prefix. Add details if
-needed, using `-` to start each bullet. Keep each detail line under 73 characters,
-including the bullet marker and any indentation.
+- Start the commit subject with one of these prefixes.
+  - `feat:` for new features or functionality
+  - `refac:` for refactoring existing functionality
+  - `fix:` for bug fixes
+  - `tests:` for test changes
+  - `build:` for changes to build scripts or systems
+  - `doc:` for changes to documentation files, excluding source code documentation
+  - `depend:` for updating a dependency module
+  - If multiple prefixes apply, use the one that describes the majority of the changes.
+- Write the subject as an action that names the affected feature or component and summarizes the main outcome. Keep it under 73 characters, including the prefix.
+- Review the full staged diff before writing the message. 
+- Use a body when the commit makes several distinct changes or when the outcome needs context. Give each substantive change its own `-` bullet. 
+- Name what was added, removed, or replaced, and explain why an implementation choice was needed or how behavior changes for callers when that matters. 
+- Keep each body line under 73 characters, including the bullet marker and indentation.
 
 ## Build and verification
 

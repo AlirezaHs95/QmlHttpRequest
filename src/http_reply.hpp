@@ -1,7 +1,7 @@
 #pragma once
 
 #include "http_response.hpp"
-#include "qmlhttprequest_global.hpp"
+#include "qml_http_request_global.hpp"
 
 #include <QObject>
 #include <QPointer>
