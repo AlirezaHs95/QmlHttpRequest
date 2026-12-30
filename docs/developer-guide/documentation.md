@@ -28,7 +28,9 @@ See the Doxygen manual for [comment blocks](https://www.doxygen.nl/manual/docblo
 
 ## Class and method contracts
 
-- **Classes.** Document the class's responsibility. State its invariants once in the class documentation. They must hold after construction and at the boundaries of public operations.
+- **Classes.** When documenting a class, describe: 
+  - **Class's responsibility**: A brief explanation followed by *details* if further clarification required
+  - **Class's invariants**: Describe the invariants and promises of the class if any. Describe in `\invariant` tag in the class documentation
 - **Methods.** Document the parts of the contract that callers need and the signature does not convey.
 
 | Contract detail | What to document |

@@ -5,6 +5,7 @@
 #include <QNetworkRequest>
 #include <QByteArray>
 #include <QString>
+#include <QList>
 #include <QMap>
 #include <QUrl>
 
@@ -37,11 +38,17 @@ enum class TokenType : char {
  * \brief Builds an HTTP request through chainable configuration calls.
  * Defaults to GET and a 30-second inactivity timeout. Copies can be configured independently.
  * Invalid configuration arguments leave the previous setting intact and chaining can continue.
- * The method and raw body accompany the Qt request at dispatch.
+ * The body can contain raw bytes or multipart file attachments.
  */
 class QHR_EXPORT HttpRequest
 {
 public:
+    struct FilePart
+    {
+        QString fieldName;
+        QString filePath;
+    };
+
     HttpRequest();
     HttpRequest(const HttpRequest&) = default;
     HttpRequest& operator=(const HttpRequest&) = default;
@@ -88,13 +95,24 @@ public:
     /*! \brief Appends query items to the current URL, retaining existing items and duplicate keys.
      */
     HttpRequest& withQuery(const QMap<QString, QString>& queries);
+
+    /*! \brief Sets the raw body and clears file attachments. */
     HttpRequest& withBody(const QByteArray& body);
+
+    /*!
+     * \brief Appends a local file as a multipart form field and clears the raw body.
+     * Repeating a field name adds another file under that name. Relative paths are resolved
+     * when configured, and the files are opened at dispatch. Empty or malformed arguments are
+     * ignored.
+     */
+    HttpRequest& withFile(const QString& fieldName, const QString& filePath);
 
     /*! \brief Returns true once an absolute HTTP(S) destination with a host is configured. */
     [[nodiscard]] bool isValid() const;
     [[nodiscard]] QNetworkRequest toNetworkRequest() const;
     [[nodiscard]] Method method() const noexcept;
     [[nodiscard]] QByteArray body() const;
+    [[nodiscard]] QList<FilePart> files() const;
 
     /*! \brief Renders the method, URL and headers (including credentials) for a POSIX shell. */
     [[nodiscard]] QString toCurl() const;
@@ -103,6 +121,7 @@ private:
     QNetworkRequest m_request;
     Method m_method { Method::Get };
     QByteArray m_body;
+    QList<FilePart> m_files;
 };
 
 template <typename Rep, typename Period>

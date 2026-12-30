@@ -14,8 +14,8 @@ QML clients choose where to create and keep the instance based on how long the r
 
 | Component | Scope | Responsibility |
 | --- | --- | --- |
-| `HttpRequest` | Internal | Holds the method, URL, headers, body, and transfer timeout. It describes the operation before dispatch. |
-| `HttpClient` | Internal | Dispatches an `HttpRequest` through `QNetworkAccessManager` and returns an `HttpReply`. This responsibility can be implemented with namespaced functions. |
+| `HttpRequest` | Internal | Holds the method, URL, headers, transfer timeout, and either a raw body or multipart file attachments. |
+| `HttpClient` | Internal | Opens any attached files for multipart transfer, dispatches the `HttpRequest` through `QNetworkAccessManager`, and returns an `HttpReply`. |
 | `HttpReply` | Internal | Manages the running transfer. It tracks upload and download progress, elapsed time, and response metadata as it arrives, handles `abort()`, and produces the terminal outcome and any final response. |
 | `HttpResponse` | Internal | Stores the final HTTP status, headers, body, and URL. The facade can expose these values after the underlying network reply is released. |
 | `QMLHttpRequest` | Public, QML only | Owns the request workflow and exposes configuration, `send()`, `abort()`, observable state, completion callbacks, and response access to QML. |

@@ -15,12 +15,29 @@ QMLHttpRequest gives Qt applications a familiar `XMLHttpRequest`-style API with 
 
 Read and follow the [Core C++ Guidelines](docs/developer-guide/core_guidelines.md) and the applicable topic guides linked from its guide map when writing or reviewing changes. In particular, consult the guides on [public API design](docs/developer-guide/interfaces_and_public_api_design.md), [resource management](docs/developer-guide/resource_management.md), and [concurrency and callbacks](docs/developer-guide/concurrency_and_multithreading.md) when changing request behavior. Use the repository's [clang-format](.clang-format) and [clang-tidy](.clang-tidy) configurations for changed C++ code. Document changes to public contracts as described in the [documentation guide](docs/developer-guide/documentation.md).
 
-## Constraints
+## Criteria and Constraints
 
 - Keep changes within the task scope. Preserve existing user edits and avoid unrelated refactors, formatting churn, dependency updates, and generated files.
 - Preserve the QML import URI, singleton name, properties, invokable methods, callback signatures, and observable request behavior unless the task calls for a contract change. Update affected examples and tests when the contract changes.
 - Keep HTTP operations asynchronous. When changing reply or callback handling, check Qt object ownership, thread affinity, and whether a QML callback can re-enter the request. Verify cleanup and final state on success, error, timeout, and abort for the paths you touch.
 - Use C++23 with the project's CMake and Qt dependencies. Check version-specific registration when touching shared Qt code, and report only compatibility that you verified or that the project documents as verified.
+
+## Git commit messages
+
+Start the commit subject with one of these prefixes.
+
+- `feat:` for new features or functionality
+- `refac:` for refactoring existing functionality
+- `fix:` for bug fixes
+- `tests:` for test changes
+- `build:` for changes to build scripts or systems
+- `doc:` for changes to documentation files, excluding source code documentation
+- `depend:` for updating a dependency module
+
+If multiple prefixes apply, use the one that describes the majority of the changes.
+Keep the subject line under 73 characters, including the prefix. Add details if
+needed, using `-` to start each bullet. Keep each detail line under 73 characters,
+including the bullet marker and any indentation.
 
 ## Build and verification
 

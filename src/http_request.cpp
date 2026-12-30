@@ -2,6 +2,7 @@
 
 #include <QStringList>
 #include <QUrlQuery>
+#include <QFileInfo>
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 #include <QMetaEnum>
@@ -190,7 +191,33 @@ HttpRequest& HttpRequest::withQuery(const QMap<QString, QString>& queries)
 HttpRequest& HttpRequest::withBody(const QByteArray& body)
 {
     m_body = body;
+    m_files.clear();
     return *this;
+}
+
+HttpRequest& HttpRequest::withFile(const QString& fieldName, const QString& filePath)
+{
+    if (fieldName.isEmpty() || filePath.isEmpty() || filePath.contains(QChar::Null)) {
+        return *this;
+    }
+
+    const QFileInfo fileInfo { filePath };
+    const auto fileName = fileInfo.fileName();
+    const auto disposition = QByteArrayLiteral("Content-Disposition");
+    if (fileName.isEmpty()
+        || !isValidHeader(disposition, fieldName.toUtf8())
+        || !isValidHeader(disposition, fileName.toUtf8())) {
+        return *this;
+    }
+
+    m_files.append(FilePart { .fieldName = fieldName, .filePath = fileInfo.absoluteFilePath() });
+    m_body.clear();
+    return *this;
+}
+
+QList<HttpRequest::FilePart> HttpRequest::files() const
+{
+    return m_files;
 }
 
 QString HttpRequest::toCurl() const

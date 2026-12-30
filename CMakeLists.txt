@@ -42,6 +42,10 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Network Qml)
 set(CMAKE_AUTOMOC ON)
 
 set(SOURCE_FILES
+    src/http_client.hpp
+    src/http_client.cpp
+    src/http_reply.hpp
+    src/http_reply.cpp
     src/http_request.hpp
     src/http_request.cpp
     src/http_response.hpp
