@@ -4,8 +4,9 @@
 #include "http_request.hpp"
 #include "http_reply.hpp"
 
-#include <QVariantMap>
 #include <QVariantList>
+#include <QVariantMap>
+#include <QQmlEngine>
 #include <QJSValue>
 #include <QObject>
 #include <QTimer>
@@ -21,7 +22,7 @@ namespace qhr {
  * The constructor configures the draft. Only an explicit send() starts a transfer.
  * A finished request retains its response until the facade is destroyed.
  */
-class QHR_EXPORT QmlHttpRequest final : public QObject
+class QHR_EXPORT QMLHttpRequest final : public QObject
 {
     Q_OBJECT
 
@@ -69,9 +70,9 @@ public:
     };
     Q_ENUM(State)
 
-    Q_INVOKABLE explicit QmlHttpRequest(const QJSValue& options = {});
+    Q_INVOKABLE explicit QMLHttpRequest(const QVariant& options = {});
 
-    static void registerQmlHttpRequest();
+    static void registerQMLHttpRequest();
 
     /*! \brief Applies the supplied options atomically while idle. */
     Q_INVOKABLE bool configure(const QJSValue& options);

@@ -14,7 +14,7 @@ public:
 
 void QMLHttpRequestPlugin::registerTypes(const char* /*uri*/)
 {
-    qhr::QmlHttpRequest::registerQmlHttpRequest();
+    qhr::QMLHttpRequest::registerQMLHttpRequest();
 }
 
 #include "qml_http_request_plugin.moc"

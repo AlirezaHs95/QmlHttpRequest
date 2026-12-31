@@ -56,19 +56,28 @@ set(SOURCE_FILES
 )
 
 if(QT_VERSION_MAJOR EQUAL 6)
+    set(qml_module_output_dir "${CMAKE_BINARY_DIR}/QMLHttpRequest")
+    set(qml_module_typeinfo QMLHttpRequest.qmltypes)
     qt_add_qml_module(${MAIN_TARGET_NAME}
         URI "QMLHttpRequest"
-        OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/QMLHttpRequest
+        OUTPUT_DIRECTORY "${qml_module_output_dir}"
         RESOURCE_PREFIX ":/qt/qml/"
         SHARED
         CLASS_NAME QMLHttpRequestPlugin
         NO_GENERATE_PLUGIN_SOURCE
         NO_PLUGIN_OPTIONAL
+        NO_GENERATE_QMLTYPES
+        TYPEINFO "${qml_module_typeinfo}"
         VERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
         SOURCES
             ${SOURCE_FILES}
         )
     target_sources(${MAIN_TARGET_NAME}plugin PRIVATE src/qml_http_request_plugin.cpp)
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/${qml_module_typeinfo}"
+        "${qml_module_output_dir}/${qml_module_typeinfo}"
+        COPYONLY
+    )
 else()
     add_library(${MAIN_TARGET_NAME} SHARED
         ${SOURCE_FILES}

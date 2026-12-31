@@ -10,7 +10,7 @@
 
 namespace {
 
-class TestQmlHttpRequest : public ::testing::Test
+class TestQMLHttpRequest : public ::testing::Test
 {
 protected:
     void SetUp() override;
@@ -18,11 +18,11 @@ protected:
     QQmlEngine engine;
 };
 
-void TestQmlHttpRequest::SetUp()
+void TestQMLHttpRequest::SetUp()
 {
 #if QT_VERSION_MAJOR == 5
     static const bool registered = [] {
-        qhr::QmlHttpRequest::registerQmlHttpRequest();
+        qhr::QMLHttpRequest::registerQMLHttpRequest();
         return true;
     }();
     Q_UNUSED(registered);
@@ -31,7 +31,7 @@ void TestQmlHttpRequest::SetUp()
 #endif
 }
 
-TEST_F(TestQmlHttpRequest, ConstructsFromJavaScriptWithoutSending)
+TEST_F(TestQMLHttpRequest, ConstructsFromJavaScriptWithoutSending)
 {
     QQmlComponent component(&engine);
     component.setData(R"qml(
@@ -67,7 +67,7 @@ TEST_F(TestQmlHttpRequest, ConstructsFromJavaScriptWithoutSending)
     EXPECT_TRUE(object->property("requiresNew").toBool());
 }
 
-TEST_F(TestQmlHttpRequest, RejectsDeclarativeCreation)
+TEST_F(TestQMLHttpRequest, RejectsDeclarativeCreation)
 {
     QQmlComponent component(&engine);
     component.setData("import QMLHttpRequest 1.1\nQMLHttpRequest {}",

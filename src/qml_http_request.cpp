@@ -25,12 +25,12 @@ namespace {
     constexpr int firstServerError = 500;
     constexpr int pastLastHttpStatus = 600;
 
-    using Notification = void (QmlHttpRequest::*)();
+    using Notification = void (QMLHttpRequest::*)();
 
     // A QML handler can destroy the facade or re-enter it during a notification.
-    void notify(QmlHttpRequest* request, std::initializer_list<Notification> signalsToEmit)
+    void notify(QMLHttpRequest* request, std::initializer_list<Notification> signalsToEmit)
     {
-        const QPointer<QmlHttpRequest> receiver { request };
+        const QPointer<QMLHttpRequest> receiver { request };
         for (const auto signal : signalsToEmit) {
             if (!receiver) {
                 return;
@@ -149,7 +149,7 @@ namespace {
 
 } // namespace
 
-QmlHttpRequest::QmlHttpRequest(const QJSValue& options)
+QMLHttpRequest::QMLHttpRequest(const QVariant& options)
 {
     connect(
         &m_elapsedUpdates,
@@ -161,12 +161,14 @@ QmlHttpRequest::QmlHttpRequest(const QJSValue& options)
             }
         },
         Qt::QueuedConnection);
-    if (!options.isUndefined() && !configure(options)) {
+
+    const auto options_val { options.value<QJSValue>() };
+    if (!options_val.isUndefined() && !configure(options_val)) {
         m_errorString = tr("Invalid request options.");
     }
 }
 
-void QmlHttpRequest::registerQmlHttpRequest()
+void QMLHttpRequest::registerQMLHttpRequest()
 {
     // A trick to make QMLHttpRequest uncreatable inside QML declaratively yet it is creatable from
     // js script.
@@ -176,10 +178,10 @@ void QmlHttpRequest::registerQmlHttpRequest()
         PROJECT_VERSION_MAJOR,
         PROJECT_VERSION_MINOR,
         "QMLHttpRequest",
-        [](QQmlEngine*, QJSEngine* engine) { return engine->newQMetaObject<QmlHttpRequest>(); });
+        [](QQmlEngine*, QJSEngine* engine) { return engine->newQMetaObject<QMLHttpRequest>(); });
 }
 
-std::optional<HttpRequest> QmlHttpRequest::buildRequest(const Configuration& configuration)
+std::optional<HttpRequest> QMLHttpRequest::buildRequest(const Configuration& configuration)
 {
     if (configuration.method < Get
         || configuration.method > Delete
@@ -205,12 +207,12 @@ std::optional<HttpRequest> QmlHttpRequest::buildRequest(const Configuration& con
     return request;
 }
 
-bool QmlHttpRequest::isConfigurable() const
+bool QMLHttpRequest::isConfigurable() const
 {
     return m_state == Idle && !m_dispatching;
 }
 
-bool QmlHttpRequest::applyConfiguration(Configuration configuration)
+bool QMLHttpRequest::applyConfiguration(Configuration configuration)
 {
     if (!isConfigurable() || !buildRequest(configuration)) {
         return false;
@@ -219,26 +221,26 @@ bool QmlHttpRequest::applyConfiguration(Configuration configuration)
     const bool bodyChanged = m_configuration.body.userType() != configuration.body.userType()
                           || m_configuration.body != configuration.body;
     const auto changes = {
-        m_configuration.url != configuration.url ? &QmlHttpRequest::urlChanged : nullptr,
-        m_configuration.method != configuration.method ? &QmlHttpRequest::methodChanged : nullptr,
-        m_configuration.timeoutMs != configuration.timeoutMs ? &QmlHttpRequest::timeoutMsChanged
+        m_configuration.url != configuration.url ? &QMLHttpRequest::urlChanged : nullptr,
+        m_configuration.method != configuration.method ? &QMLHttpRequest::methodChanged : nullptr,
+        m_configuration.timeoutMs != configuration.timeoutMs ? &QMLHttpRequest::timeoutMsChanged
                                                              : nullptr,
-        m_configuration.headers != configuration.headers ? &QmlHttpRequest::requestHeadersChanged
+        m_configuration.headers != configuration.headers ? &QMLHttpRequest::requestHeadersChanged
                                                          : nullptr,
-        bodyChanged ? &QmlHttpRequest::bodyChanged : nullptr,
-        m_configuration.files != configuration.files ? &QmlHttpRequest::filesChanged : nullptr,
+        bodyChanged ? &QMLHttpRequest::bodyChanged : nullptr,
+        m_configuration.files != configuration.files ? &QMLHttpRequest::filesChanged : nullptr,
     };
     m_configuration = std::move(configuration);
     notify(this, changes);
     return true;
 }
 
-bool QmlHttpRequest::configure(const QJSValue& options)
+bool QMLHttpRequest::configure(const QJSValue& options)
 {
     if (!isConfigurable() || !options.isObject() || options.isArray() || options.isCallable()) {
         return false;
     }
-    const QPointer<QmlHttpRequest> self { this };
+    const QPointer<QMLHttpRequest> self { this };
     const auto converted = options.toVariant();
     if (!self || !isConfigurable() || converted.userType() != QMetaType::QVariantMap) {
         return false;
@@ -287,7 +289,7 @@ bool QmlHttpRequest::configure(const QJSValue& options)
     return applyConfiguration(std::move(updated));
 }
 
-bool QmlHttpRequest::setRequestHeader(const QString& name, const QString& value)
+bool QMLHttpRequest::setRequestHeader(const QString& name, const QString& value)
 {
     auto updated = m_configuration;
     const auto normalizedName = headerName(name);
@@ -302,7 +304,7 @@ bool QmlHttpRequest::setRequestHeader(const QString& name, const QString& value)
     return applyConfiguration(std::move(updated));
 }
 
-bool QmlHttpRequest::addFile(const QString& fieldName, const QUrl& url)
+bool QMLHttpRequest::addFile(const QString& fieldName, const QUrl& url)
 {
     auto updated = m_configuration;
     updated.files.append(QVariantMap {
@@ -313,7 +315,7 @@ bool QmlHttpRequest::addFile(const QString& fieldName, const QUrl& url)
     return applyConfiguration(std::move(updated));
 }
 
-bool QmlHttpRequest::send()
+bool QMLHttpRequest::send()
 {
     if (!isConfigurable()) {
         return false;
@@ -330,7 +332,7 @@ bool QmlHttpRequest::send()
         return false;
     }
 
-    const QPointer<QmlHttpRequest> self { this };
+    const QPointer<QMLHttpRequest> self { this };
     m_dispatching = true;
     auto resetDispatching = qScopeGuard([self] {
         if (self) {
@@ -356,29 +358,29 @@ bool QmlHttpRequest::send()
     connect(m_reply.get(),
             &HttpReply::uploadProgressChanged,
             this,
-            &QmlHttpRequest::uploadProgressChanged);
+            &QMLHttpRequest::uploadProgressChanged);
     connect(m_reply.get(),
             &HttpReply::downloadProgressChanged,
             this,
-            &QmlHttpRequest::downloadProgressChanged);
-    connect(m_reply.get(), &HttpReply::metadataChanged, this, &QmlHttpRequest::metadataChanged);
+            &QMLHttpRequest::downloadProgressChanged);
+    connect(m_reply.get(), &HttpReply::metadataChanged, this, &QMLHttpRequest::metadataChanged);
     m_reply->onFinished(this,
                         [this](HttpReply::Completion result) { complete(std::move(result)); });
     m_elapsedUpdates.start(elapsedUpdateInterval);
     notify(this,
-           { clearError ? &QmlHttpRequest::errorStringChanged : nullptr,
-             &QmlHttpRequest::stateChanged });
+           { clearError ? &QMLHttpRequest::errorStringChanged : nullptr,
+             &QMLHttpRequest::stateChanged });
     return true;
 }
 
-void QmlHttpRequest::abort()
+void QMLHttpRequest::abort()
 {
     if (m_state == Running) {
         m_reply->abort();
     }
 }
 
-void QmlHttpRequest::complete(HttpReply::Completion completion)
+void QMLHttpRequest::complete(HttpReply::Completion completion)
 {
     m_elapsedUpdates.stop();
     m_response = std::move(completion.response);
@@ -407,14 +409,14 @@ void QmlHttpRequest::complete(HttpReply::Completion completion)
     const bool errorChanged = m_errorString != error;
     m_errorString = std::move(error);
     notify(this,
-           { &QmlHttpRequest::stateChanged,
-             &QmlHttpRequest::responseChanged,
-             &QmlHttpRequest::elapsedMsChanged,
-             errorChanged ? &QmlHttpRequest::errorStringChanged : nullptr,
-             &QmlHttpRequest::finished });
+           { &QMLHttpRequest::stateChanged,
+             &QMLHttpRequest::responseChanged,
+             &QMLHttpRequest::elapsedMsChanged,
+             errorChanged ? &QMLHttpRequest::errorStringChanged : nullptr,
+             &QMLHttpRequest::finished });
 }
 
-void QmlHttpRequest::setError(QString error)
+void QMLHttpRequest::setError(QString error)
 {
     if (m_errorString != error) {
         m_errorString = std::move(error);
@@ -422,7 +424,7 @@ void QmlHttpRequest::setError(QString error)
     }
 }
 
-QJSValue QmlHttpRequest::json() const
+QJSValue QMLHttpRequest::json() const
 {
     auto* const engine = qjsEngine(this);
     if (engine == nullptr || !m_response) {
@@ -438,62 +440,62 @@ QJSValue QmlHttpRequest::json() const
     return engine->toScriptValue(value.toVariant());
 }
 
-QUrl QmlHttpRequest::url() const
+QUrl QMLHttpRequest::url() const
 {
     return m_configuration.url;
 }
 
-void QmlHttpRequest::setUrl(const QUrl& url)
+void QMLHttpRequest::setUrl(const QUrl& url)
 {
     auto updated = m_configuration;
     updated.url = url;
     applyConfiguration(std::move(updated));
 }
 
-QmlHttpRequest::Method QmlHttpRequest::method() const
+QMLHttpRequest::Method QMLHttpRequest::method() const
 {
     return m_configuration.method;
 }
 
-void QmlHttpRequest::setMethod(Method method)
+void QMLHttpRequest::setMethod(Method method)
 {
     auto updated = m_configuration;
     updated.method = method;
     applyConfiguration(std::move(updated));
 }
 
-int QmlHttpRequest::timeoutMs() const
+int QMLHttpRequest::timeoutMs() const
 {
     return m_configuration.timeoutMs;
 }
 
-void QmlHttpRequest::setTimeoutMs(int timeoutMs)
+void QMLHttpRequest::setTimeoutMs(int timeoutMs)
 {
     auto updated = m_configuration;
     updated.timeoutMs = timeoutMs;
     applyConfiguration(std::move(updated));
 }
 
-QVariantMap QmlHttpRequest::requestHeaders() const
+QVariantMap QMLHttpRequest::requestHeaders() const
 {
     return m_configuration.headers;
 }
 
-void QmlHttpRequest::setRequestHeaders(const QVariantMap& headers)
+void QMLHttpRequest::setRequestHeaders(const QVariantMap& headers)
 {
     auto updated = m_configuration;
     updated.headers = headers;
     applyConfiguration(std::move(updated));
 }
 
-QVariant QmlHttpRequest::body() const
+QVariant QMLHttpRequest::body() const
 {
     return m_configuration.body;
 }
 
-void QmlHttpRequest::setBody(const QVariant& body)
+void QMLHttpRequest::setBody(const QVariant& body)
 {
-    const QPointer<QmlHttpRequest> self { this };
+    const QPointer<QMLHttpRequest> self { this };
     auto converted = fromScript(body);
     if (!self) {
         return;
@@ -504,12 +506,12 @@ void QmlHttpRequest::setBody(const QVariant& body)
     applyConfiguration(std::move(updated));
 }
 
-QVariantList QmlHttpRequest::files() const
+QVariantList QMLHttpRequest::files() const
 {
     return m_configuration.files;
 }
 
-void QmlHttpRequest::setFiles(const QVariantList& files)
+void QMLHttpRequest::setFiles(const QVariantList& files)
 {
     auto updated = m_configuration;
     updated.files = files;
@@ -517,47 +519,47 @@ void QmlHttpRequest::setFiles(const QVariantList& files)
     applyConfiguration(std::move(updated));
 }
 
-QmlHttpRequest::State QmlHttpRequest::state() const
+QMLHttpRequest::State QMLHttpRequest::state() const
 {
     return m_state;
 }
 
-QString QmlHttpRequest::errorString() const
+QString QMLHttpRequest::errorString() const
 {
     return m_errorString;
 }
 
-double QmlHttpRequest::bytesSent() const
+double QMLHttpRequest::bytesSent() const
 {
     return m_reply ? static_cast<double>(m_reply->uploadProgress().transferredBytes) : 0;
 }
 
-double QmlHttpRequest::bytesTotalToSend() const
+double QMLHttpRequest::bytesTotalToSend() const
 {
     return m_reply ? static_cast<double>(m_reply->uploadProgress().totalBytes.value_or(-1)) : -1;
 }
 
-double QmlHttpRequest::bytesReceived() const
+double QMLHttpRequest::bytesReceived() const
 {
     return m_reply ? static_cast<double>(m_reply->downloadProgress().transferredBytes) : 0;
 }
 
-double QmlHttpRequest::bytesTotalToReceive() const
+double QMLHttpRequest::bytesTotalToReceive() const
 {
     return m_reply ? static_cast<double>(m_reply->downloadProgress().totalBytes.value_or(-1)) : -1;
 }
 
-double QmlHttpRequest::elapsedMs() const
+double QMLHttpRequest::elapsedMs() const
 {
     return m_reply ? static_cast<double>(m_reply->elapsed().count()) : 0;
 }
 
-int QmlHttpRequest::statusCode() const
+int QMLHttpRequest::statusCode() const
 {
     return m_reply ? m_reply->statusCode().value_or(0) : 0;
 }
 
-QVariantList QmlHttpRequest::responseHeaders() const
+QVariantList QMLHttpRequest::responseHeaders() const
 {
     QVariantList result;
     if (!m_reply) {
@@ -578,29 +580,29 @@ QVariantList QmlHttpRequest::responseHeaders() const
     return result;
 }
 
-bool QmlHttpRequest::isClientError() const
+bool QMLHttpRequest::isClientError() const
 {
     const int status = statusCode();
     return status >= firstClientError && status < firstServerError;
 }
 
-bool QmlHttpRequest::isServerError() const
+bool QMLHttpRequest::isServerError() const
 {
     const int status = statusCode();
     return status >= firstServerError && status < pastLastHttpStatus;
 }
 
-QUrl QmlHttpRequest::responseUrl() const
+QUrl QMLHttpRequest::responseUrl() const
 {
     return m_response ? m_response->url() : QUrl {};
 }
 
-QString QmlHttpRequest::responseText() const
+QString QMLHttpRequest::responseText() const
 {
     return m_response ? m_response->text() : QString {};
 }
 
-QByteArray QmlHttpRequest::responseBody() const
+QByteArray QMLHttpRequest::responseBody() const
 {
     return m_response ? m_response->body() : QByteArray {};
 }

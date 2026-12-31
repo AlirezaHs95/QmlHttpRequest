@@ -1,31 +1,33 @@
-# QmlHttpRequest
+# QMLHttpRequest
 
-[![License](https://img.shields.io/github/license/alirezah95/QmlHttpRequest?label=License)](https://opensource.org/licenses/MIT)
+[![License](https://img.shields.io/github/license/AlirezaHs95/QMLHttpRequest?label=License)](https://opensource.org/licenses/MIT)
 
-***QmlHttpRequest*** is a [XMLHttpRequest](https://doc.qt.io/qt-6/qtqml-javascript-qmlglobalobject.html#xmlhttprequest) module for ***Qml*** providing more capabilities than the [default](https://doc.qt.io/qt-6/qtqml-javascript-qmlglobalobject.html#xmlhttprequest) provided to ***Qml***, including the ability to set time out, upload files in [multipart/form-data](https://www.ietf.org/rfc/rfc2388.txt) format, get download or upload progress information.
+***QMLHttpRequest*** is a [XMLHttpRequest](https://doc.qt.io/qt-6/qtqml-javascript-qmlglobalobject.html#xmlhttprequest) module for ***Qml*** providing more capabilities than the [default](https://doc.qt.io/qt-6/qtqml-javascript-qmlglobalobject.html#xmlhttprequest) provided to ***Qml***, including the ability to set time out, upload files in [multipart/form-data](https://www.ietf.org/rfc/rfc2388.txt) format, get download or upload progress information.
 
-## How To Use QmlHttpRequest
-To include [QmlHttpRequest](https://github.com/alirezah95/QmlHttpRequest), clone it into your project or add it as a *Git submodule* using the following command:
+## How To Use QMLHttpRequest
+To include [QMLHttpRequest](https://github.com/AlirezaHs95/QMLHttpRequest), clone it into your project or add it as a *Git submodule* using the following command:
 
-    git submodule add https://github.com/alirezah95/QmlHttpRequest
+    git submodule add https://github.com/AlirezaHs95/QMLHttpRequest
 
 Add it to **CMake** as a subdirectory:
 
-    add_subdirectory("QmlHttpRequest")
+    add_subdirectory("QMLHttpRequest")
 
-For ***Qt 5.x*** use `QmlHttpRequest::registerQmlHttpRequest()` method to register **QmlHttpRequest** module. Import it into Qml file and start using it!
+For ***Qt 5.x*** use `qhr::QMLHttpRequest::registerQMLHttpRequest()` to register the module before importing it in QML.
 
 
 ## Example
-- Sending a simple **GET** or **POST** request with a body of type **application/json**
+- Sending a **POST** request with a JSON body
     ```qml
     import QtQuick
     import QtQuick.Controls
 
-    import QmlHttpRequest
+    import QMLHttpRequest
 
     Window {
         id: idRoot
+
+        property var activeRequest: null
 
         width: 600
         height: 500
@@ -33,30 +35,30 @@ For ***Qt 5.x*** use `QmlHttpRequest::registerQmlHttpRequest()` method to regist
 
         Button {
             text: "Send Request"
+            enabled: idRoot.activeRequest === null
 
             onClicked: {
-                var qhr = QmlHttpRequest.newRequest()
+                const request = new QMLHttpRequest({
+                    url: "https://example.org",
+                    method: QMLHttpRequest.Post,
+                    timeoutMs: 20000,
+                    body: { first: "Value", second: 2, third: true }
+                })
 
-                qhr.open("POST", "https://example.org")
-                qhr.setRequestHeader("Content-Type", "application/json")
-                qhr.setRequestHeader("Accept", "*/*")
-
-                qhr.timeout = 20000 // In milliseconds
-
-                qhr.onreadystatechange = function() {
-                    if (qhr.readyState === QmlHttpRequest.Done) {
-                        print(`code: ${qhr.status}, status text: ${qhr.statusText}`)
-                        print(`Response: ${qhr.responseText}`)
+                request.finished.connect(function() {
+                    if (request.state === QMLHttpRequest.Completed) {
+                        print(`HTTP ${request.statusCode}: ${request.responseText}`)
+                    } else {
+                        print(request.errorString)
                     }
-                }
+                    idRoot.activeRequest = null
+                })
 
-                var body = {
-                    "first": "Value",
-                    "second": 2,
-                    "third": true
+                if (request.send()) {
+                    idRoot.activeRequest = request
+                } else {
+                    print(request.errorString)
                 }
-
-                qhr.send(JSON.stringify(body))
             }
         }
     }
@@ -66,10 +68,12 @@ For ***Qt 5.x*** use `QmlHttpRequest::registerQmlHttpRequest()` method to regist
     import QtQuick
     import QtQuick.Controls
 
-    import QmlHttpRequest
+    import QMLHttpRequest
 
     Window {
         id: idRoot
+
+        property var activeRequest: null
 
         width: 600
         height: 500
@@ -77,48 +81,46 @@ For ***Qt 5.x*** use `QmlHttpRequest::registerQmlHttpRequest()` method to regist
 
         Button {
             text: "Upload File"
+            enabled: idRoot.activeRequest === null
 
             onClicked: {
-                var qhr = QmlHttpRequest.newRequest()
+                const request = new QMLHttpRequest({
+                    url: "https://example.org",
+                    method: QMLHttpRequest.Post,
+                    timeoutMs: 20000,
+                    files: [{ fieldName: "file", url: "file:///path/to/local-file.txt" }]
+                })
 
-                qhr.open("POST", "https://example.org")
-                qhr.setRequestHeader("Content-Type", "multipart/form-data")
-                qhr.setRequestHeader("Accept", "*/*")
+                request.uploadProgressChanged.connect(function() {
+                    print(`Uploaded ${request.bytesSent} of ${request.bytesTotalToSend} bytes`)
+                })
 
-                qhr.timeout = 20000 // In milliseconds
-
-                qhr.onreadystatechange = function() {
-                    if (qhr.readyState === QmlHttpRequest.Done) {
-                        print(`code: ${qhr.status}, status text: ${qhr.statusText}`)
-                        print(`Response: ${qhr.responseText}`)
+                request.finished.connect(function() {
+                    if (request.state === QMLHttpRequest.Completed) {
+                        print(`HTTP ${request.statusCode}: ${request.responseText}`)
+                    } else {
+                        print(request.errorString)
                     }
-                }
+                    idRoot.activeRequest = null
+                })
 
-                qhr.onuploadprogress = function(sentBytes, totalBytes) {
-                    // Update a ProgressBar
+                if (request.send()) {
+                    idRoot.activeRequest = request
+                } else {
+                    print(request.errorString)
                 }
-
-                var body = {
-                    "text_field": "Value",
-                    "file_filed": "url-to-local-file" // Url to a file usually retrieved from  a FileDailog
-                }
-
-                /* Note that for multipart the body should not be stringified and it should be in JSON form.
-                */
-                qhr.send(body)
             }
         }
     }
     ```
 
 
-## Port from XMLHttpRequest to QmlHttpRequest
-To replace [XMLHttpRequest](https://doc.qt.io/qt-6/qtqml-javascript-qmlglobalobject.html#xmlhttprequest) by **QmlHttpRequest** in existing projects two steps are required:
-- First, import **QmlHttpRequest** module
-- Second, replace all `new XMLHttpRequest()` statements with `QmlHttpRequest.newRequest()`
+## Port from XMLHttpRequest to QMLHttpRequest
+Import `QMLHttpRequest` and create a request with `new QMLHttpRequest(options)`.
+Set the method, URL, and body before calling `send()`, and connect to `finished` to read the response.
+See the [architecture guide](docs/architecture.md#compatibility) for migration from the previous singleton.
 
 ## To do
-- [ ] Retrieve and store all response headers when [Request::readyState](src/request.hpp) is `QmlHttpRequest.HeadersReceived`
 - [ ] Add a separate class to handle creating form data
 - [ ] Support more content types
 

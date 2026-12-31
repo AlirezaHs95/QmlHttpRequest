@@ -1,0 +1,233 @@
+import QtQuick.tooling 1.2
+
+// The custom plugin registers this type as a JavaScript constructor.
+// Keep this tooling description in sync with qml_http_request.hpp and its QML registration.
+
+Module {
+    Component {
+        file: "qml_http_request.hpp"
+        name: "qhr::QMLHttpRequest"
+        accessSemantics: "reference"
+        prototype: "QObject"
+        exports: ["QMLHttpRequest/QMLHttpRequest 1.1"]
+        isCreatable: false
+        isSingleton: true
+        exportMetaObjectRevisions: [257]
+        Enum {
+            name: "Method"
+            type: "int"
+            values: ["Get", "Post", "Put", "Patch", "Delete"]
+        }
+        Enum {
+            name: "State"
+            values: [
+                "Idle",
+                "Running",
+                "Completed",
+                "Aborted",
+                "TimedOut",
+                "TransportError"
+            ]
+        }
+        Property {
+            name: "url"
+            type: "QUrl"
+            read: "url"
+            write: "setUrl"
+            notify: "urlChanged"
+            index: 0
+        }
+        Property {
+            name: "method"
+            type: "Method"
+            read: "method"
+            write: "setMethod"
+            notify: "methodChanged"
+            index: 1
+        }
+        Property {
+            name: "timeoutMs"
+            type: "int"
+            read: "timeoutMs"
+            write: "setTimeoutMs"
+            notify: "timeoutMsChanged"
+            index: 2
+        }
+        Property {
+            name: "requestHeaders"
+            type: "QVariantMap"
+            read: "requestHeaders"
+            write: "setRequestHeaders"
+            notify: "requestHeadersChanged"
+            index: 3
+        }
+        Property {
+            name: "body"
+            type: "QVariant"
+            read: "body"
+            write: "setBody"
+            notify: "bodyChanged"
+            index: 4
+        }
+        Property {
+            name: "files"
+            type: "QVariantList"
+            read: "files"
+            write: "setFiles"
+            notify: "filesChanged"
+            index: 5
+        }
+        Property {
+            name: "state"
+            type: "State"
+            read: "state"
+            notify: "stateChanged"
+            index: 6
+            isReadonly: true
+        }
+        Property {
+            name: "errorString"
+            type: "QString"
+            read: "errorString"
+            notify: "errorStringChanged"
+            index: 7
+            isReadonly: true
+        }
+        Property {
+            name: "bytesSent"
+            type: "double"
+            read: "bytesSent"
+            notify: "uploadProgressChanged"
+            index: 8
+            isReadonly: true
+        }
+        Property {
+            name: "bytesTotalToSend"
+            type: "double"
+            read: "bytesTotalToSend"
+            notify: "uploadProgressChanged"
+            index: 9
+            isReadonly: true
+        }
+        Property {
+            name: "bytesReceived"
+            type: "double"
+            read: "bytesReceived"
+            notify: "downloadProgressChanged"
+            index: 10
+            isReadonly: true
+        }
+        Property {
+            name: "bytesTotalToReceive"
+            type: "double"
+            read: "bytesTotalToReceive"
+            notify: "downloadProgressChanged"
+            index: 11
+            isReadonly: true
+        }
+        Property {
+            name: "elapsedMs"
+            type: "double"
+            read: "elapsedMs"
+            notify: "elapsedMsChanged"
+            index: 12
+            isReadonly: true
+        }
+        Property {
+            name: "statusCode"
+            type: "int"
+            read: "statusCode"
+            notify: "metadataChanged"
+            index: 13
+            isReadonly: true
+        }
+        Property {
+            name: "responseHeaders"
+            type: "QVariantList"
+            read: "responseHeaders"
+            notify: "metadataChanged"
+            index: 14
+            isReadonly: true
+        }
+        Property {
+            name: "isClientError"
+            type: "bool"
+            read: "isClientError"
+            notify: "metadataChanged"
+            index: 15
+            isReadonly: true
+        }
+        Property {
+            name: "isServerError"
+            type: "bool"
+            read: "isServerError"
+            notify: "metadataChanged"
+            index: 16
+            isReadonly: true
+        }
+        Property {
+            name: "responseUrl"
+            type: "QUrl"
+            read: "responseUrl"
+            notify: "responseChanged"
+            index: 17
+            isReadonly: true
+        }
+        Property {
+            name: "responseText"
+            type: "QString"
+            read: "responseText"
+            notify: "responseChanged"
+            index: 18
+            isReadonly: true
+        }
+        Property {
+            name: "responseBody"
+            type: "QByteArray"
+            read: "responseBody"
+            notify: "responseChanged"
+            index: 19
+            isReadonly: true
+        }
+        Signal { name: "urlChanged" }
+        Signal { name: "methodChanged" }
+        Signal { name: "timeoutMsChanged" }
+        Signal { name: "requestHeadersChanged" }
+        Signal { name: "bodyChanged" }
+        Signal { name: "filesChanged" }
+        Signal { name: "stateChanged" }
+        Signal { name: "errorStringChanged" }
+        Signal { name: "uploadProgressChanged" }
+        Signal { name: "downloadProgressChanged" }
+        Signal { name: "elapsedMsChanged" }
+        Signal { name: "metadataChanged" }
+        Signal { name: "responseChanged" }
+        Signal { name: "finished" }
+        Method {
+            name: "configure"
+            type: "bool"
+            Parameter { name: "options"; type: "QJSValue" }
+        }
+        Method {
+            name: "setRequestHeader"
+            type: "bool"
+            Parameter { name: "name"; type: "QString" }
+            Parameter { name: "value"; type: "QString" }
+        }
+        Method {
+            name: "addFile"
+            type: "bool"
+            Parameter { name: "fieldName"; type: "QString" }
+            Parameter { name: "url"; type: "QUrl" }
+        }
+        Method { name: "send"; type: "bool" }
+        Method { name: "abort" }
+        Method { name: "json"; type: "QJSValue"; isMethodConstant: true }
+        Method {
+            name: "QMLHttpRequest"
+            isConstructor: true
+            Parameter { name: "options"; type: "QJSValue" }
+        }
+        Method { name: "QMLHttpRequest"; isCloned: true; isConstructor: true }
+    }
+}

@@ -14,7 +14,7 @@ function(setupProjectMetadata)
     set(PROJECT_CREATOR "Alireza")
     set(PROJECT_LANGUAGES "CXX")
     set(PROJECT_DESCRIPTION "A XmlHttpRequest like module for QML providing more HTTP functionality like timeout, upload and download files, etc")
-    set(PROJECT_HOMEPAGE_URL "https://github.com/AlirezaHs95/QmlHttpRequest")
+    set(PROJECT_HOMEPAGE_URL "https://github.com/AlirezaHs95/QMLHttpRequest")
 
     return(PROPAGATE
         PROJECT_NAME
