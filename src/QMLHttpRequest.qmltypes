@@ -14,11 +14,6 @@ Module {
         isSingleton: true
         exportMetaObjectRevisions: [257]
         Enum {
-            name: "Method"
-            type: "int"
-            values: ["Get", "Post", "Put", "Patch", "Delete"]
-        }
-        Enum {
             name: "State"
             values: [
                 "Idle",
@@ -30,59 +25,11 @@ Module {
             ]
         }
         Property {
-            name: "url"
-            type: "QUrl"
-            read: "url"
-            write: "setUrl"
-            notify: "urlChanged"
-            index: 0
-        }
-        Property {
-            name: "method"
-            type: "Method"
-            read: "method"
-            write: "setMethod"
-            notify: "methodChanged"
-            index: 1
-        }
-        Property {
-            name: "timeoutMs"
-            type: "int"
-            read: "timeoutMs"
-            write: "setTimeoutMs"
-            notify: "timeoutMsChanged"
-            index: 2
-        }
-        Property {
-            name: "requestHeaders"
-            type: "QVariantMap"
-            read: "requestHeaders"
-            write: "setRequestHeaders"
-            notify: "requestHeadersChanged"
-            index: 3
-        }
-        Property {
-            name: "body"
-            type: "QVariant"
-            read: "body"
-            write: "setBody"
-            notify: "bodyChanged"
-            index: 4
-        }
-        Property {
-            name: "files"
-            type: "QVariantList"
-            read: "files"
-            write: "setFiles"
-            notify: "filesChanged"
-            index: 5
-        }
-        Property {
             name: "state"
             type: "State"
             read: "state"
             notify: "stateChanged"
-            index: 6
+            index: 0
             isReadonly: true
         }
         Property {
@@ -90,7 +37,7 @@ Module {
             type: "QString"
             read: "errorString"
             notify: "errorStringChanged"
-            index: 7
+            index: 1
             isReadonly: true
         }
         Property {
@@ -98,7 +45,7 @@ Module {
             type: "double"
             read: "bytesSent"
             notify: "uploadProgressChanged"
-            index: 8
+            index: 2
             isReadonly: true
         }
         Property {
@@ -106,7 +53,7 @@ Module {
             type: "double"
             read: "bytesTotalToSend"
             notify: "uploadProgressChanged"
-            index: 9
+            index: 3
             isReadonly: true
         }
         Property {
@@ -114,7 +61,7 @@ Module {
             type: "double"
             read: "bytesReceived"
             notify: "downloadProgressChanged"
-            index: 10
+            index: 4
             isReadonly: true
         }
         Property {
@@ -122,7 +69,7 @@ Module {
             type: "double"
             read: "bytesTotalToReceive"
             notify: "downloadProgressChanged"
-            index: 11
+            index: 5
             isReadonly: true
         }
         Property {
@@ -130,7 +77,7 @@ Module {
             type: "double"
             read: "elapsedMs"
             notify: "elapsedMsChanged"
-            index: 12
+            index: 6
             isReadonly: true
         }
         Property {
@@ -138,7 +85,7 @@ Module {
             type: "int"
             read: "statusCode"
             notify: "metadataChanged"
-            index: 13
+            index: 7
             isReadonly: true
         }
         Property {
@@ -146,7 +93,7 @@ Module {
             type: "QVariantList"
             read: "responseHeaders"
             notify: "metadataChanged"
-            index: 14
+            index: 8
             isReadonly: true
         }
         Property {
@@ -154,7 +101,7 @@ Module {
             type: "bool"
             read: "isClientError"
             notify: "metadataChanged"
-            index: 15
+            index: 9
             isReadonly: true
         }
         Property {
@@ -162,7 +109,7 @@ Module {
             type: "bool"
             read: "isServerError"
             notify: "metadataChanged"
-            index: 16
+            index: 10
             isReadonly: true
         }
         Property {
@@ -170,7 +117,7 @@ Module {
             type: "QUrl"
             read: "responseUrl"
             notify: "responseChanged"
-            index: 17
+            index: 11
             isReadonly: true
         }
         Property {
@@ -178,7 +125,7 @@ Module {
             type: "QString"
             read: "responseText"
             notify: "responseChanged"
-            index: 18
+            index: 12
             isReadonly: true
         }
         Property {
@@ -186,15 +133,9 @@ Module {
             type: "QByteArray"
             read: "responseBody"
             notify: "responseChanged"
-            index: 19
+            index: 13
             isReadonly: true
         }
-        Signal { name: "urlChanged" }
-        Signal { name: "methodChanged" }
-        Signal { name: "timeoutMsChanged" }
-        Signal { name: "requestHeadersChanged" }
-        Signal { name: "bodyChanged" }
-        Signal { name: "filesChanged" }
         Signal { name: "stateChanged" }
         Signal { name: "errorStringChanged" }
         Signal { name: "uploadProgressChanged" }
@@ -204,9 +145,10 @@ Module {
         Signal { name: "responseChanged" }
         Signal { name: "finished" }
         Method {
-            name: "configure"
+            name: "open"
             type: "bool"
-            Parameter { name: "options"; type: "QJSValue" }
+            Parameter { name: "method"; type: "QString" }
+            Parameter { name: "url"; type: "QUrl" }
         }
         Method {
             name: "setRequestHeader"
@@ -215,18 +157,22 @@ Module {
             Parameter { name: "value"; type: "QString" }
         }
         Method {
-            name: "addFile"
+            name: "setTimeout"
             type: "bool"
-            Parameter { name: "fieldName"; type: "QString" }
-            Parameter { name: "url"; type: "QUrl" }
+            Parameter { name: "timeout"; type: "QVariant" }
         }
-        Method { name: "send"; type: "bool" }
+        Method {
+            name: "send"
+            type: "bool"
+            Parameter { name: "body"; type: "QVariant" }
+        }
+        Method { name: "send"; type: "bool"; isCloned: true }
         Method { name: "abort" }
         Method { name: "json"; type: "QJSValue"; isMethodConstant: true }
         Method {
             name: "QMLHttpRequest"
             isConstructor: true
-            Parameter { name: "options"; type: "QJSValue" }
+            Parameter { name: "options"; type: "QVariant" }
         }
         Method { name: "QMLHttpRequest"; isCloned: true; isConstructor: true }
     }

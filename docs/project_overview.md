@@ -9,9 +9,9 @@ QMLHttpRequest is a QML module for making asynchronous HTTP requests from Qt app
 
 ## Request Workflow
 
-1. Create a request in JavaScript with `new QMLHttpRequest(options)`.
-2. Set any remaining properties and connect to `finished`.
-3. Call `send()` to start the request.
+1. Create a request with `new QMLHttpRequest(options)` or call `open(method, url)` on a new `QMLHttpRequest()` and configure it with `setRequestHeader()` and `setTimeout()`.
+2. Connect to `finished` and keep a reference to the request for the lifetime of the transfer.
+3. Call `send()` to start the request. Read the state, progress, and response through read-only properties.
 
 ## Supported Platforms
 

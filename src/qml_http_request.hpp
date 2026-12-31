@@ -5,9 +5,8 @@
 #include "http_reply.hpp"
 
 #include <QVariantList>
-#include <QVariantMap>
-#include <QQmlEngine>
 #include <QJSValue>
+#include <QVariant>
 #include <QObject>
 #include <QTimer>
 
@@ -19,20 +18,13 @@ namespace qhr {
 
 /*!
  * \brief JavaScript-owned facade for configuring, sending and observing one HTTP transfer.
- * The constructor configures the draft. Only an explicit send() starts a transfer.
+ * Configure the request in the constructor or with open(), setRequestHeader(), and setTimeout().
+ * Only an explicit send() starts a transfer.
  * A finished request retains its response until the facade is destroyed.
  */
 class QHR_EXPORT QMLHttpRequest final : public QObject
 {
     Q_OBJECT
-
-    Q_PROPERTY(QUrl url READ url WRITE setUrl NOTIFY urlChanged)
-    Q_PROPERTY(Method method READ method WRITE setMethod NOTIFY methodChanged)
-    Q_PROPERTY(int timeoutMs READ timeoutMs WRITE setTimeoutMs NOTIFY timeoutMsChanged)
-    Q_PROPERTY(QVariantMap requestHeaders READ requestHeaders WRITE setRequestHeaders NOTIFY
-                   requestHeadersChanged)
-    Q_PROPERTY(QVariant body READ body WRITE setBody NOTIFY bodyChanged)
-    Q_PROPERTY(QVariantList files READ files WRITE setFiles NOTIFY filesChanged)
 
     Q_PROPERTY(State state READ state NOTIFY stateChanged)
     Q_PROPERTY(QString errorString READ errorString NOTIFY errorStringChanged)
@@ -51,15 +43,6 @@ class QHR_EXPORT QMLHttpRequest final : public QObject
     Q_PROPERTY(QByteArray responseBody READ responseBody NOTIFY responseChanged)
 
 public:
-    enum Method : int {
-        Get = static_cast<int>(qhr::Method::Get),
-        Post = static_cast<int>(qhr::Method::Post),
-        Put = static_cast<int>(qhr::Method::Put),
-        Patch = static_cast<int>(qhr::Method::Patch),
-        Delete = static_cast<int>(qhr::Method::Delete),
-    };
-    Q_ENUM(Method)
-
     enum State {
         Idle,
         Running,
@@ -70,39 +53,33 @@ public:
     };
     Q_ENUM(State)
 
+    /*! \brief Accepts an optional object with method, url, headers, timeout, and body. */
     Q_INVOKABLE explicit QMLHttpRequest(const QVariant& options = {});
 
     static void registerQMLHttpRequest();
 
-    /*! \brief Applies the supplied options atomically while idle. */
-    Q_INVOKABLE bool configure(const QJSValue& options);
+    /*!
+     * \brief Sets the HTTP method and absolute HTTP(S) URL while idle.
+     * A successful call clears any previous headers and body and retains the timeout.
+     */
+    Q_INVOKABLE bool open(const QString& method, const QUrl& url);
 
+    /*! \brief Sets or replaces a header on an idle request with a configured URL. */
     Q_INVOKABLE bool setRequestHeader(const QString& name, const QString& value);
-    Q_INVOKABLE bool addFile(const QString& fieldName, const QUrl& url);
+
+    /*! \brief Sets the inactivity timeout in whole milliseconds while idle. */
+    Q_INVOKABLE bool setTimeout(const QVariant& timeout);
 
     /*!
-     * \brief Starts the configured transfer asynchronously.
+     * \brief Starts the configured transfer asynchronously, optionally overriding its body.
      * \return True once dispatched. A dispatch failure leaves the request idle for retry.
      */
-    Q_INVOKABLE bool send();
+    Q_INVOKABLE bool send(const QVariant& body = {});
 
     Q_INVOKABLE void abort();
 
     /*! \brief Parses the stored response, returning undefined when it contains no valid JSON. */
     Q_INVOKABLE QJSValue json() const;
-
-    [[nodiscard]] QUrl url() const;
-    void setUrl(const QUrl& url);
-    [[nodiscard]] Method method() const;
-    void setMethod(Method method);
-    [[nodiscard]] int timeoutMs() const;
-    void setTimeoutMs(int timeoutMs);
-    [[nodiscard]] QVariantMap requestHeaders() const;
-    void setRequestHeaders(const QVariantMap& headers);
-    [[nodiscard]] QVariant body() const;
-    void setBody(const QVariant& body);
-    [[nodiscard]] QVariantList files() const;
-    void setFiles(const QVariantList& files);
 
     [[nodiscard]] State state() const;
     [[nodiscard]] QString errorString() const;
@@ -120,12 +97,6 @@ public:
     [[nodiscard]] QByteArray responseBody() const;
 
 signals:
-    void urlChanged();
-    void methodChanged();
-    void timeoutMsChanged();
-    void requestHeadersChanged();
-    void bodyChanged();
-    void filesChanged();
     void stateChanged();
     void errorStringChanged();
     void uploadProgressChanged();
@@ -136,24 +107,13 @@ signals:
     void finished();
 
 private:
-    struct Configuration
-    {
-        QUrl url;
-        Method method { Get };
-        int timeoutMs { HttpRequest {}.toNetworkRequest().transferTimeout() };
-        QVariantMap headers;
-        QVariant body;
-        QVariantList files;
-    };
-
-    [[nodiscard]] static std::optional<HttpRequest>
-        buildRequest(const Configuration& configuration);
+    bool configureFromOptions(const QVariantMap& options);
     [[nodiscard]] bool isConfigurable() const;
-    bool applyConfiguration(Configuration configuration);
     void complete(HttpReply::Completion completion);
     void setError(QString error);
 
-    Configuration m_configuration;
+    HttpRequest m_request;
+    QVariant m_body;
     State m_state { Idle };
     bool m_dispatching { false };
     QString m_errorString;

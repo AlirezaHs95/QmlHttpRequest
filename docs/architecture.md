@@ -6,7 +6,7 @@ This document records the QMLHttpRequest design. The [project overview](project_
 
 The `QMLHttpRequest` module exports a JavaScript constructor. `new QMLHttpRequest(options)` creates one logical HTTP request from configuration through completion. Applications use separate instances for concurrent requests.
 
-Callers configure the instance step by step or initialize it from a JavaScript options object. Both forms populate the same request configuration. An explicit `send()` starts the asynchronous operation and captures the effective configuration. The same instance then exposes progress, elapsed time, received headers, cancellation, and the final response.
+Callers initialize the instance with `new QMLHttpRequest({ method, url, headers, timeout, body })` or start with `new QMLHttpRequest()` and call `open(method, url)`, `setRequestHeader()`, and `setTimeout()`. An explicit `send()` starts the asynchronous operation and captures the effective configuration. `send(body)` supplies a body at dispatch. The instance exposes read-only state, progress, elapsed time, and response properties, and provides `abort()` for cancellation.
 
 JavaScript owns the instance. QML clients retain a reference for as long as they need the transfer or its response. Use `abort()` when cancellation must occur at a specific point, such as when a page closes.
 
@@ -30,4 +30,4 @@ JavaScript owns the instance. QML clients retain a reference for as long as they
 
 ## Compatibility
 
-Replacing the singleton is an intentional breaking change. Existing callers migrate from `QmlHttpRequest.newRequest()` to `new QMLHttpRequest(options)`, connect to `finished`, and call `send()` on that instance.
+Migrate `QmlHttpRequest.newRequest()` to `new QMLHttpRequest()`. Replace `configure()` and assignments to request properties with constructor options or the step-by-step methods. Use HTTP method strings such as `"POST"`, `timeout` in milliseconds, and `headers` as an object. Place multipart attachments inside `body`. Connect to `finished` before calling `send()`.

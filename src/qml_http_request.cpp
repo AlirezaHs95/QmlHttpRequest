@@ -59,6 +59,23 @@ namespace {
         }
     }
 
+    std::optional<Method> optionMethod(const QString& value)
+    {
+        constexpr std::pair<QLatin1String, Method> methods[] {
+            { QLatin1String("GET"),    Method::Get    },
+            { QLatin1String("POST"),   Method::Post   },
+            { QLatin1String("PUT"),    Method::Put    },
+            { QLatin1String("PATCH"),  Method::Patch  },
+            { QLatin1String("DELETE"), Method::Delete },
+        };
+        for (const auto& [name, method] : methods) {
+            if (value.compare(name, Qt::CaseInsensitive) == 0) {
+                return method;
+            }
+        }
+        return std::nullopt;
+    }
+
     std::optional<int> optionInteger(const QVariant& value)
     {
         switch (value.userType()) {
@@ -79,50 +96,26 @@ namespace {
         return std::nullopt;
     }
 
-    QString headerName(const QString& name)
+    bool applyHeader(HttpRequest& request, const QString& name, const QString& value)
     {
-        return name == QStringLiteral("ContentType") ? QStringLiteral("Content-Type") : name;
+        const auto header = name == QStringLiteral("ContentType")
+                              ? QByteArrayLiteral("Content-Type")
+                              : name.toUtf8();
+        const auto bytes = value.toUtf8();
+        request.withHeader(header, bytes);
+        const auto nativeRequest = request.toNetworkRequest();
+        return nativeRequest.hasRawHeader(header) && nativeRequest.rawHeader(header) == bytes;
     }
 
     bool applyHeaders(HttpRequest& request, const QVariantMap& headers)
     {
         for (auto it = headers.cbegin(); it != headers.cend(); ++it) {
-            if (it.value().userType() != QMetaType::QString) {
-                return false;
-            }
-            const auto name = headerName(it.key()).toUtf8();
-            const auto value = it.value().toString().toUtf8();
-            request.withHeader(name, value);
-            const auto nativeRequest = request.toNetworkRequest();
-            if (!nativeRequest.hasRawHeader(name) || nativeRequest.rawHeader(name) != value) {
+            if (it.value().userType() != QMetaType::QString
+                || !applyHeader(request, it.key(), it.value().toString())) {
                 return false;
             }
         }
         return true;
-    }
-
-    bool applyBody(HttpRequest& request, const QVariant& body)
-    {
-        switch (body.userType()) {
-        case QMetaType::UnknownType:
-        case QMetaType::Nullptr:
-            return true;
-        case QMetaType::QString:
-            request.withBody(body.toString().toUtf8());
-            return true;
-        case QMetaType::QByteArray:
-            request.withBody(body.toByteArray());
-            return true;
-        case QMetaType::QVariantMap:
-        case QMetaType::QVariantList:
-            if (!request.toNetworkRequest().hasRawHeader(QByteArrayLiteral("Content-Type"))) {
-                request.asJson();
-            }
-            request.withBody(QJsonDocument::fromVariant(body).toJson(QJsonDocument::Compact));
-            return true;
-        default:
-            return false;
-        }
     }
 
     bool applyFiles(HttpRequest& request, const QVariantList& files)
@@ -147,6 +140,41 @@ namespace {
         return true;
     }
 
+    bool applyBody(HttpRequest& request, const QVariant& body)
+    {
+        switch (body.userType()) {
+        case QMetaType::UnknownType:
+        case QMetaType::Nullptr:
+            return true;
+        case QMetaType::QString:
+            request.withBody(body.toString().toUtf8());
+            return true;
+        case QMetaType::QByteArray:
+            request.withBody(body.toByteArray());
+            return true;
+        case QMetaType::QVariantMap: {
+            const auto object = body.toMap();
+            const auto files = object.constFind(QStringLiteral("files"));
+            if (object.size() == 2
+                && files != object.cend()
+                && object.value(QStringLiteral("type")).toString()
+                       == QStringLiteral("multipart/form-data")) {
+                const auto attachments = files.value().toList();
+                return !attachments.isEmpty() && applyFiles(request, attachments);
+            }
+            [[fallthrough]];
+        }
+        case QMetaType::QVariantList:
+            if (!request.toNetworkRequest().hasRawHeader(QByteArrayLiteral("Content-Type"))) {
+                request.asJson();
+            }
+            request.withBody(QJsonDocument::fromVariant(body).toJson(QJsonDocument::Compact));
+            return true;
+        default:
+            return false;
+        }
+    }
+
 } // namespace
 
 QMLHttpRequest::QMLHttpRequest(const QVariant& options)
@@ -162,8 +190,10 @@ QMLHttpRequest::QMLHttpRequest(const QVariant& options)
         },
         Qt::QueuedConnection);
 
-    const auto options_val { options.value<QJSValue>() };
-    if (!options_val.isUndefined() && !configure(options_val)) {
+    const auto converted = fromScript(options);
+    if (converted.isValid()
+        && (converted.userType() != QMetaType::QVariantMap
+            || !configureFromOptions(converted.toMap()))) {
         m_errorString = tr("Invalid request options.");
     }
 }
@@ -181,78 +211,16 @@ void QMLHttpRequest::registerQMLHttpRequest()
         [](QQmlEngine*, QJSEngine* engine) { return engine->newQMetaObject<QMLHttpRequest>(); });
 }
 
-std::optional<HttpRequest> QMLHttpRequest::buildRequest(const Configuration& configuration)
-{
-    if (configuration.method < Get
-        || configuration.method > Delete
-        || configuration.timeoutMs < 0
-        || (configuration.body.isValid() && !configuration.files.isEmpty())) {
-        return std::nullopt;
-    }
-
-    HttpRequest request;
-    if (!configuration.url.isEmpty()) {
-        request.withUrl(configuration.url);
-        if (!request.isValid()) {
-            return std::nullopt;
-        }
-    }
-    request.withMethod(static_cast<qhr::Method>(configuration.method))
-        .withTimeout(std::chrono::milliseconds { configuration.timeoutMs });
-    if (!applyHeaders(request, configuration.headers)
-        || !applyBody(request, configuration.body)
-        || !applyFiles(request, configuration.files)) {
-        return std::nullopt;
-    }
-    return request;
-}
-
 bool QMLHttpRequest::isConfigurable() const
 {
     return m_state == Idle && !m_dispatching;
 }
 
-bool QMLHttpRequest::applyConfiguration(Configuration configuration)
+bool QMLHttpRequest::configureFromOptions(const QVariantMap& options)
 {
-    if (!isConfigurable() || !buildRequest(configuration)) {
-        return false;
-    }
-
-    const bool bodyChanged = m_configuration.body.userType() != configuration.body.userType()
-                          || m_configuration.body != configuration.body;
-    const auto changes = {
-        m_configuration.url != configuration.url ? &QMLHttpRequest::urlChanged : nullptr,
-        m_configuration.method != configuration.method ? &QMLHttpRequest::methodChanged : nullptr,
-        m_configuration.timeoutMs != configuration.timeoutMs ? &QMLHttpRequest::timeoutMsChanged
-                                                             : nullptr,
-        m_configuration.headers != configuration.headers ? &QMLHttpRequest::requestHeadersChanged
-                                                         : nullptr,
-        bodyChanged ? &QMLHttpRequest::bodyChanged : nullptr,
-        m_configuration.files != configuration.files ? &QMLHttpRequest::filesChanged : nullptr,
-    };
-    m_configuration = std::move(configuration);
-    notify(this, changes);
-    return true;
-}
-
-bool QMLHttpRequest::configure(const QJSValue& options)
-{
-    if (!isConfigurable() || !options.isObject() || options.isArray() || options.isCallable()) {
-        return false;
-    }
-    const QPointer<QMLHttpRequest> self { this };
-    const auto converted = options.toVariant();
-    if (!self || !isConfigurable() || converted.userType() != QMetaType::QVariantMap) {
-        return false;
-    }
-    const auto properties = converted.toMap();
-    if (properties.contains(QStringLiteral("body"))
-        && properties.contains(QStringLiteral("files"))) {
-        return false;
-    }
-
-    auto updated = m_configuration;
-    for (auto it = properties.cbegin(); it != properties.cend(); ++it) {
+    HttpRequest request;
+    QVariant body;
+    for (auto it = options.cbegin(); it != options.cend(); ++it) {
         const auto& key = it.key();
         const auto& value = it.value();
         if (key == QStringLiteral("url")) {
@@ -260,70 +228,98 @@ bool QMLHttpRequest::configure(const QJSValue& options)
             if (!url) {
                 return false;
             }
-            updated.url = *url;
-        } else if (key == QStringLiteral("method")) {
-            const auto method = optionInteger(value);
-            if (!method || *method < Get || *method > Delete) {
+            request.withUrl(*url);
+            if (!request.isValid()) {
                 return false;
             }
-            updated.method = static_cast<Method>(*method);
-        } else if (key == QStringLiteral("timeoutMs")) {
+        } else if (key == QStringLiteral("method")) {
+            if (value.userType() != QMetaType::QString) {
+                return false;
+            }
+            const auto method = optionMethod(value.toString());
+            if (!method) {
+                return false;
+            }
+            request.withMethod(*method);
+        } else if (key == QStringLiteral("timeout")) {
             const auto timeout = optionInteger(value);
             if (!timeout) {
                 return false;
             }
-            updated.timeoutMs = *timeout;
-        } else if (key == QStringLiteral("requestHeaders")
-                   && value.userType() == QMetaType::QVariantMap) {
-            updated.headers = value.toMap();
+            request.withTimeout(std::chrono::milliseconds { *timeout });
+        } else if (key == QStringLiteral("headers")) {
+            if (value.userType() != QMetaType::QVariantMap
+                || !applyHeaders(request, value.toMap())) {
+                return false;
+            }
         } else if (key == QStringLiteral("body")) {
-            updated.body = value;
-            updated.files.clear();
-        } else if (key == QStringLiteral("files") && value.userType() == QMetaType::QVariantList) {
-            updated.files = value.toList();
-            updated.body.clear();
+            body = value;
         } else {
             return false;
         }
     }
-    return applyConfiguration(std::move(updated));
+    auto requestWithBody = request;
+    if (!applyBody(requestWithBody, body)) {
+        return false;
+    }
+    m_request = std::move(request);
+    m_body = std::move(body);
+    return true;
+}
+
+bool QMLHttpRequest::open(const QString& method, const QUrl& url)
+{
+    const auto parsedMethod = optionMethod(method);
+    if (!isConfigurable() || !parsedMethod) {
+        return false;
+    }
+
+    HttpRequest request;
+    request.withMethod(*parsedMethod)
+        .withUrl(url)
+        .withTimeout(std::chrono::milliseconds { m_request.toNetworkRequest().transferTimeout() });
+    if (!request.isValid()) {
+        return false;
+    }
+    m_request = std::move(request);
+    m_body.clear();
+    setError({});
+    return true;
 }
 
 bool QMLHttpRequest::setRequestHeader(const QString& name, const QString& value)
 {
-    auto updated = m_configuration;
-    const auto normalizedName = headerName(name);
-    for (auto it = updated.headers.begin(); it != updated.headers.end();) {
-        if (headerName(it.key()).compare(normalizedName, Qt::CaseInsensitive) == 0) {
-            it = updated.headers.erase(it);
-        } else {
-            ++it;
-        }
+    if (!isConfigurable() || !m_request.isValid()) {
+        return false;
     }
-    updated.headers.insert(normalizedName, value);
-    return applyConfiguration(std::move(updated));
+    auto request = m_request;
+    if (!applyHeader(request, name, value)) {
+        return false;
+    }
+    m_request = std::move(request);
+    return true;
 }
 
-bool QMLHttpRequest::addFile(const QString& fieldName, const QUrl& url)
+bool QMLHttpRequest::setTimeout(const QVariant& timeout)
 {
-    auto updated = m_configuration;
-    updated.files.append(QVariantMap {
-        { QStringLiteral("fieldName"), fieldName },
-        { QStringLiteral("url"),       url       }
-    });
-    updated.body.clear();
-    return applyConfiguration(std::move(updated));
+    const auto milliseconds = optionInteger(timeout);
+    if (!isConfigurable() || !milliseconds) {
+        return false;
+    }
+    m_request.withTimeout(std::chrono::milliseconds { *milliseconds });
+    return true;
 }
 
-bool QMLHttpRequest::send()
+bool QMLHttpRequest::send(const QVariant& body)
 {
     if (!isConfigurable()) {
         return false;
     }
 
-    const auto request = buildRequest(m_configuration);
-    if (!request || !request->isValid()) {
-        setError(tr("An absolute HTTP or HTTPS URL is required."));
+    if (!m_request.isValid()) {
+        if (m_errorString.isEmpty()) {
+            setError(tr("An absolute HTTP or HTTPS URL is required."));
+        }
         return false;
     }
     auto* const engine = qobject_cast<QQmlEngine*>(qjsEngine(this));
@@ -339,7 +335,17 @@ bool QMLHttpRequest::send()
             self->m_dispatching = false;
         }
     });
-    auto reply = httpClient::send(*engine->networkAccessManager(), *request);
+    auto request = m_request;
+    const auto bodyOverride = fromScript(body);
+    if (!self) {
+        return false;
+    }
+    if (!applyBody(request, bodyOverride.isValid() ? bodyOverride : m_body)) {
+        setError(tr("Invalid request body."));
+        return false;
+    }
+
+    auto reply = httpClient::send(*engine->networkAccessManager(), request);
     if (!self) {
         return false;
     }
@@ -438,85 +444,6 @@ QJSValue QMLHttpRequest::json() const
         return QJSValue::NullValue;
     }
     return engine->toScriptValue(value.toVariant());
-}
-
-QUrl QMLHttpRequest::url() const
-{
-    return m_configuration.url;
-}
-
-void QMLHttpRequest::setUrl(const QUrl& url)
-{
-    auto updated = m_configuration;
-    updated.url = url;
-    applyConfiguration(std::move(updated));
-}
-
-QMLHttpRequest::Method QMLHttpRequest::method() const
-{
-    return m_configuration.method;
-}
-
-void QMLHttpRequest::setMethod(Method method)
-{
-    auto updated = m_configuration;
-    updated.method = method;
-    applyConfiguration(std::move(updated));
-}
-
-int QMLHttpRequest::timeoutMs() const
-{
-    return m_configuration.timeoutMs;
-}
-
-void QMLHttpRequest::setTimeoutMs(int timeoutMs)
-{
-    auto updated = m_configuration;
-    updated.timeoutMs = timeoutMs;
-    applyConfiguration(std::move(updated));
-}
-
-QVariantMap QMLHttpRequest::requestHeaders() const
-{
-    return m_configuration.headers;
-}
-
-void QMLHttpRequest::setRequestHeaders(const QVariantMap& headers)
-{
-    auto updated = m_configuration;
-    updated.headers = headers;
-    applyConfiguration(std::move(updated));
-}
-
-QVariant QMLHttpRequest::body() const
-{
-    return m_configuration.body;
-}
-
-void QMLHttpRequest::setBody(const QVariant& body)
-{
-    const QPointer<QMLHttpRequest> self { this };
-    auto converted = fromScript(body);
-    if (!self) {
-        return;
-    }
-    auto updated = m_configuration;
-    updated.body = std::move(converted);
-    updated.files.clear();
-    applyConfiguration(std::move(updated));
-}
-
-QVariantList QMLHttpRequest::files() const
-{
-    return m_configuration.files;
-}
-
-void QMLHttpRequest::setFiles(const QVariantList& files)
-{
-    auto updated = m_configuration;
-    updated.files = files;
-    updated.body.clear();
-    applyConfiguration(std::move(updated));
 }
 
 QMLHttpRequest::State QMLHttpRequest::state() const
