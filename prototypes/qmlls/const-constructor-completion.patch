@@ -1,0 +1,79 @@
+diff --git a/src/qmlls/qqmllsutils.cpp b/src/qmlls/qqmllsutils.cpp
+--- a/src/qmlls/qqmllsutils.cpp
++++ b/src/qmlls/qqmllsutils.cpp
+@@ -1491,6 +1491,28 @@
+     }
+ }
+ 
++static QQmlJSScope::ConstPtr constInitializerType(const DomItem &file, const QString &name,
++                                                  const QQmlJS::SourceLocation &location)
++{
++    if (!location.isValid())
++        return {};
++
++    auto entry = sourceLocationToDomItem(file, location);
++    if (entry.internalKind() == DomType::ScriptIdentifierExpression)
++        entry = entry.directParent();
++    if (entry.internalKind() != DomType::ScriptVariableDeclarationEntry
++        || entry.field(Fields::identifier).value().toString() != name)
++        return {};
++
++    const auto initializer = entry.field(Fields::initializer);
++    if (initializer.internalKind() != DomType::ScriptNewMemberExpression)
++        return {};
++
++    const auto result =
++            resolveExpressionType(initializer, ResolveActualTypeForFieldMemberExpression);
++    return result ? result->semanticScope : QQmlJSScope::ConstPtr{};
++}
++
+ /*!
+ \internal
+ resolve an identifier in the same order the QML engine would, that is:
+@@ -1519,12 +1541,14 @@
+             return parameter;
+ 
+         const auto scope = definitionOfItem.semanticScope();
+-        return ExpressionType{ name,
+-                               options == ResolveOwnerType
+-                                       ? scope
+-                                       : QQmlJSScope::ConstPtr(
+-                                               scope->ownJSIdentifier(name)->scope.toStrongRef()),
+-                               IdentifierType::JavaScriptIdentifier };
++        if (options == ResolveOwnerType)
++            return ExpressionType{ name, scope, JavaScriptIdentifier };
++
++        const auto identifier = scope->ownJSIdentifier(name).value();
++        auto type = identifier.scope.toStrongRef();
++        if (!type && identifier.isConst)
++            type = constInitializerType(item.containingFile(), name, identifier.location);
++        return ExpressionType{ name, type, JavaScriptIdentifier };
+     }
+ 
+     const auto referrerScope = item.nearestSemanticScope();
+@@ -1858,8 +1882,23 @@
+                                QualifiedModuleIdentifier };
+     }
+     case DomType::ScriptNewMemberExpression: {
+-        const auto name = item.field(Fields::base).value().toString();
+-        return ExpressionType{ name, {}, JavaScriptIdentifier };
++        const auto base = item.field(Fields::base);
++        const auto name = base.value().toString();
++        ExpressionType result{ name, {}, JavaScriptIdentifier };
++        if (options != ResolveActualTypeForFieldMemberExpression
++            || base.internalKind() != DomType::ScriptIdentifierExpression)
++            return result;
++
++        // Use lexical lookup so a local constructor can shadow an imported type.
++        const auto ctor = resolveExpressionType(base, ResolveOwnerType);
++        if (!ctor || ctor->type != QmlComponentIdentifier || !ctor->semanticScope)
++            return result;
++
++        const auto methods = ctor->semanticScope->ownMethods();
++        if (std::any_of(methods.cbegin(), methods.cend(),
++                        [](const QQmlJSMetaMethod &method) { return method.isConstructor(); }))
++            result.semanticScope = ctor->semanticScope;
++        return result;
+     }
+     case DomType::ScriptCallExpression: {
+         const DomItem callee = item.field(Fields::callee);

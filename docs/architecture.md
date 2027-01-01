@@ -23,11 +23,11 @@ JavaScript owns the instance. QML clients retain a reference for as long as they
 ## Lifecycle and Completion
 
 - **Configure the timeout before sending.** The transfer timeout measures inactivity in milliseconds. Elapsed time is available separately for observation. [Qt transfer timeout](https://doc.qt.io/qt-6/qnetworkrequest.html#setTransferTimeout)
-- **Expose live measurements as observable properties.** QML bindings can read the latest upload and download progress and observe changes. Response headers become available as they are received.
-- **Publish final state before calling QML.** Each dispatched operation reaches one terminal outcome. The facade emits `finished` once with the final state and any available response already readable. Dispatch failures leave the instance idle for retry.
+- **Expose live measurements as observable properties.** QML bindings can read the latest upload and download progress and observe changes. `downloading` is true from the first reported response bytes until the terminal state. Response headers become available as they are received.
+- **Publish final state before calling QML.** Each dispatched operation reaches one terminal outcome. The facade invokes the assigned `onFinished` callback once after publishing the final state and any available response. A regular JavaScript callback receives the request as `this`. Dispatch failures leave the instance idle for retry.
 - **Keep HTTP status separate from execution outcome.** A completed `404` or `500` response retains its status, headers, and body. Timeout, explicit abort, and transport failure are distinct execution outcomes. The facade exposes the actual status code and can offer broad checks such as `isClientError` and `isServerError`.
 - **Tie cleanup to the facade's lifetime.** Destroying the facade cancels any active transfer and suppresses callbacks during teardown. A completed response stays readable for the life of the facade.
 
 ## Compatibility
 
-Migrate `QmlHttpRequest.newRequest()` to `new QMLHttpRequest()`. Replace `configure()` and assignments to request properties with constructor options or the step-by-step methods. Use HTTP method strings such as `"POST"`, `timeout` in milliseconds, and `headers` as an object. Place multipart attachments inside `body`. Connect to `finished` before calling `send()`.
+Migrate `QmlHttpRequest.newRequest()` to `new QMLHttpRequest()`. Replace `configure()` and assignments to request properties with constructor options or the step-by-step methods. Use HTTP method strings such as `"POST"`, `timeout` in milliseconds, and `headers` as an object. Place multipart attachments inside `body`. Assign `onFinished` before calling `send()`.

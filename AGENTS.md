@@ -7,8 +7,8 @@ QMLHttpRequest gives Qt applications a familiar `XMLHttpRequest`-style API with 
 ## Where to start
 
 - Start with the architecture, terminology, and recorded platform coverage in the [project overview](docs/project_overview.md). See the [README](README.md) for integration and usage examples. Confirm exact QML names and behavior against the code when updating an example.
-- For QML registration, request creation, and the public request API, read [qml_http_request.hpp](src/qml_http_request.hpp) and [qml_http_request.cpp](src/qml_http_request.cpp). QML code imports `QMLHttpRequest` and creates a request with `new QMLHttpRequest(options)`.
-- For internal request and response data, read [http_request.hpp](src/http_request.hpp) and [http_response.hpp](src/http_response.hpp). Trace transfer state and completion in [http_reply.cpp](src/http_reply.cpp).
+- For QML registration, request creation, and the public request API, read [qml_http_request.hpp](src/qml_integration/qml_http_request.hpp) and [qml_http_request.cpp](src/qml_integration/qml_http_request.cpp). QML code imports `QMLHttpRequest` and creates a request with `new QMLHttpRequest(options)`.
+- For internal request and response data, read [http_request.hpp](src/http/http_request.hpp) and [http_response.hpp](src/http/http_response.hpp). Trace transfer state and completion in [http_reply.cpp](src/http/http_reply.cpp).
 - Check the root [CMakeLists.txt](CMakeLists.txt) for build requirements and options. Read the [test configuration](tests/CMakeLists.txt), [request tests](tests/tst_http_request.cpp), and [QML facade tests](tests/tst_qml_http_request.cpp) for existing coverage.
 
 ## Developer guidelines

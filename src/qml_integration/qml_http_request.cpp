@@ -1,5 +1,5 @@
 #include "qml_http_request.hpp"
-#include "http_client.hpp"
+#include "http/http_client.hpp"
 #include "config.hpp"
 
 #include <QNetworkAccessManager>
@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QScopeGuard>
 #include <QJSEngine>
+#include <QQmlInfo>
 #include <QPointer>
 
 #include <initializer_list>
@@ -365,10 +366,13 @@ bool QMLHttpRequest::send(const QVariant& body)
             &HttpReply::uploadProgressChanged,
             this,
             &QMLHttpRequest::uploadProgressChanged);
-    connect(m_reply.get(),
-            &HttpReply::downloadProgressChanged,
-            this,
-            &QMLHttpRequest::downloadProgressChanged);
+    connect(m_reply.get(), &HttpReply::downloadProgressChanged, this, [this] {
+        const bool started = m_state == Running && !m_downloading && bytesReceived() > 0;
+        m_downloading = m_downloading || started;
+        notify(this,
+               { started ? &QMLHttpRequest::downloadingChanged : nullptr,
+                 &QMLHttpRequest::downloadProgressChanged });
+    });
     connect(m_reply.get(), &HttpReply::metadataChanged, this, &QMLHttpRequest::metadataChanged);
     m_reply->onFinished(this,
                         [this](HttpReply::Completion result) { complete(std::move(result)); });
@@ -389,6 +393,7 @@ void QMLHttpRequest::abort()
 void QMLHttpRequest::complete(HttpReply::Completion completion)
 {
     m_elapsedUpdates.stop();
+    const bool wasDownloading = std::exchange(m_downloading, false);
     m_response = std::move(completion.response);
     QString error;
     switch (completion.outcome) {
@@ -414,12 +419,39 @@ void QMLHttpRequest::complete(HttpReply::Completion completion)
 
     const bool errorChanged = m_errorString != error;
     m_errorString = std::move(error);
+    const QPointer<QMLHttpRequest> self { this };
     notify(this,
            { &QMLHttpRequest::stateChanged,
+             wasDownloading ? &QMLHttpRequest::downloadingChanged : nullptr,
              &QMLHttpRequest::responseChanged,
              &QMLHttpRequest::elapsedMsChanged,
-             errorChanged ? &QMLHttpRequest::errorStringChanged : nullptr,
-             &QMLHttpRequest::finished });
+             errorChanged ? &QMLHttpRequest::errorStringChanged : nullptr });
+
+    if (!self || !m_onFinished.isCallable()) {
+        return;
+    }
+    if (auto* const engine = qjsEngine(this)) {
+        // Keep the function alive if it clears or replaces itself during the call.
+        const auto callback = m_onFinished;
+        const auto result = callback.callWithInstance(engine->newQObject(this));
+        if (self && result.isError()) {
+            qmlWarning(self.data()) << result.toString();
+        }
+    }
+}
+
+QJSValue QMLHttpRequest::onFinished() const
+{
+    return m_onFinished;
+}
+
+void QMLHttpRequest::setOnFinished(const QJSValue& callback)
+{
+    const auto value = callback.isCallable() ? callback : QJSValue { QJSValue::NullValue };
+    if (!m_onFinished.strictlyEquals(value)) {
+        m_onFinished = value;
+        emit onFinishedChanged();
+    }
 }
 
 void QMLHttpRequest::setError(QString error)
@@ -474,6 +506,11 @@ double QMLHttpRequest::bytesReceived() const
 double QMLHttpRequest::bytesTotalToReceive() const
 {
     return m_reply ? static_cast<double>(m_reply->downloadProgress().totalBytes.value_or(-1)) : -1;
+}
+
+bool QMLHttpRequest::downloading() const
+{
+    return m_downloading;
 }
 
 double QMLHttpRequest::elapsedMs() const

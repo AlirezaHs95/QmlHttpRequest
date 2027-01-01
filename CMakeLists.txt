@@ -42,17 +42,17 @@ find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Network Qml)
 set(CMAKE_AUTOMOC ON)
 
 set(SOURCE_FILES
-    src/http_client.hpp
-    src/http_client.cpp
-    src/http_reply.hpp
-    src/http_reply.cpp
-    src/http_request.hpp
-    src/http_request.cpp
-    src/http_response.hpp
-    src/http_response.cpp
+    src/http/http_client.hpp
+    src/http/http_client.cpp
+    src/http/http_reply.hpp
+    src/http/http_reply.cpp
+    src/http/http_request.hpp
+    src/http/http_request.cpp
+    src/http/http_response.hpp
+    src/http/http_response.cpp
     src/qml_http_request_global.hpp
-    src/qml_http_request.hpp
-    src/qml_http_request.cpp
+    src/qml_integration/qml_http_request.hpp
+    src/qml_integration/qml_http_request.cpp
 )
 
 if(QT_VERSION_MAJOR EQUAL 6)
@@ -72,9 +72,9 @@ if(QT_VERSION_MAJOR EQUAL 6)
         SOURCES
             ${SOURCE_FILES}
         )
-    target_sources(${MAIN_TARGET_NAME}plugin PRIVATE src/qml_http_request_plugin.cpp)
+    target_sources(${MAIN_TARGET_NAME}plugin PRIVATE src/qml_integration/qml_http_request_plugin.cpp)
     configure_file(
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/${qml_module_typeinfo}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/src/qml_integration/${qml_module_typeinfo}"
         "${qml_module_output_dir}/${qml_module_typeinfo}"
         COPYONLY
     )
@@ -115,5 +115,5 @@ target_link_libraries(${MAIN_TARGET_NAME} PUBLIC
 
 if (QHR_ENABLE_TESTING)
     # Add tests subdirectory
-    add_subdirectory("tests/")
+    add_subdirectory(tests/)
 endif()

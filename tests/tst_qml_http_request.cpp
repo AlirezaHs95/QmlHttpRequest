@@ -1,4 +1,4 @@
-#include "qml_http_request.hpp"
+#include "qml_integration/qml_http_request.hpp"
 
 #include <QQmlNetworkAccessManagerFactory>
 #include <QNetworkAccessManager>
@@ -150,8 +150,22 @@ TEST_F(TestQMLHttpRequest, SendsConstructorOptions)
                     body: { value: 42 }
                 })
                 property bool dispatched: false
+                readonly property bool receiving: request.downloading
+                property bool sawFinalResponse: false
+                property int callbackCount: 0
 
-                Component.onCompleted: root.dispatched = root.request.send();
+                Component.onCompleted: {
+                    const request = root.request;
+                    request.onFinished = function()
+                    {
+                        root.sawFinalResponse = this === root.request
+                            && this.state === QMLHttpRequest.Completed
+                            && this.statusCode === 200 && !this.downloading && !this.send();
+                        this.onFinished = null;
+                        root.callbackCount += 1;
+                    };
+                    root.dispatched = request.send();
+                }
             }
         )qml");
     ASSERT_TRUE(object);
@@ -170,9 +184,33 @@ TEST_F(TestQMLHttpRequest, SendsConstructorOptions)
         qobject_cast<qhr::QMLHttpRequest*>(object->property("request").value<QObject*>());
     ASSERT_TRUE(request);
     EXPECT_EQ(request->state(), qhr::QMLHttpRequest::Running);
-    QSignalSpy finished(request, &qhr::QMLHttpRequest::finished);
+    EXPECT_EQ(object->property("callbackCount").toInt(), 0);
+    EXPECT_FALSE(object->property("receiving").toBool());
+
+    QSignalSpy downloading(request, &qhr::QMLHttpRequest::downloadingChanged);
+    QSignalSpy progress(request, &qhr::QMLHttpRequest::downloadProgressChanged);
+    manager->reply->downloadProgress(0, 40);
+    ASSERT_TRUE(progress.wait(1000));
+    EXPECT_EQ(downloading.count(), 0);
+    EXPECT_FALSE(object->property("receiving").toBool());
+
+    manager->reply->downloadProgress(10, 40);
+    ASSERT_TRUE(progress.wait(1000));
+    EXPECT_EQ(downloading.count(), 1);
+    EXPECT_TRUE(object->property("receiving").toBool());
+
+    manager->reply->downloadProgress(20, 40);
+    ASSERT_TRUE(progress.wait(1000));
+    EXPECT_EQ(downloading.count(), 1);
+
+    QSignalSpy callback(object.get(), SIGNAL(callbackCountChanged()));
     manager->reply->finish();
-    ASSERT_TRUE(finished.wait(1000));
+    ASSERT_TRUE(callback.wait(1000));
+    EXPECT_EQ(object->property("callbackCount").toInt(), 1);
+    EXPECT_TRUE(object->property("sawFinalResponse").toBool());
+    EXPECT_EQ(downloading.count(), 2);
+    EXPECT_FALSE(object->property("receiving").toBool());
+    EXPECT_TRUE(request->onFinished().isNull());
     EXPECT_EQ(request->state(), qhr::QMLHttpRequest::Completed);
     EXPECT_EQ(request->statusCode(), 200);
     EXPECT_FALSE(request->send());
@@ -186,9 +224,18 @@ TEST_F(TestQMLHttpRequest, SendsStepByStepRequest)
 
                 property var request: new QMLHttpRequest()
                 property bool dispatched: false
+                property int callbackState: -1
 
                 Component.onCompleted: {
                     const request = root.request;
+                    request.onFinished = function()
+                    {
+                        root.callbackState = -2;
+                    };
+                    request.onFinished = function()
+                    {
+                        root.callbackState = this.state;
+                    };
                     root.dispatched = !request.send()
                         && !request.setRequestHeader("X-Source", "premature")
                         && request.open("put", "https://example.org/draft")
@@ -220,15 +267,25 @@ TEST_F(TestQMLHttpRequest, SendsStepByStepRequest)
         qobject_cast<qhr::QMLHttpRequest*>(object->property("request").value<QObject*>());
     ASSERT_TRUE(request);
     EXPECT_FALSE(request->setTimeout(0));
-    QSignalSpy finished(request, &qhr::QMLHttpRequest::finished);
+    EXPECT_EQ(object->property("callbackState").toInt(), -1);
+    QSignalSpy downloading(request, &qhr::QMLHttpRequest::downloadingChanged);
+    manager->reply->downloadProgress(1, 10);
+    ASSERT_TRUE(downloading.wait(1000));
+    EXPECT_TRUE(request->downloading());
+    QSignalSpy callback(object.get(), SIGNAL(callbackStateChanged()));
     request->abort();
-    ASSERT_TRUE(finished.wait(1000));
+    ASSERT_TRUE(callback.wait(1000));
+    EXPECT_EQ(object->property("callbackState").toInt(), qhr::QMLHttpRequest::Aborted);
     EXPECT_EQ(request->state(), qhr::QMLHttpRequest::Aborted);
+    EXPECT_FALSE(request->downloading());
 }
 
-TEST_F(TestQMLHttpRequest, ExposesOnlyReadOnlyObservationProperties)
+TEST_F(TestQMLHttpRequest, ExposesReadOnlyObservationsAndWritableOnFinished)
 {
     const auto& metaObject = qhr::QMLHttpRequest::staticMetaObject;
+    EXPECT_EQ(metaObject.indexOfSignal("finished()"), -1);
+    const int onFinishedIndex = metaObject.indexOfProperty("onFinished");
+    ASSERT_GE(onFinishedIndex, metaObject.propertyOffset());
     for (const auto* name : { "url",
                               "method",
                               "headers",
@@ -241,7 +298,7 @@ TEST_F(TestQMLHttpRequest, ExposesOnlyReadOnlyObservationProperties)
     }
     for (int index = metaObject.propertyOffset(); index < metaObject.propertyCount(); ++index) {
         const auto property = metaObject.property(index);
-        EXPECT_FALSE(property.isWritable()) << property.name();
+        EXPECT_EQ(property.isWritable(), index == onFinishedIndex) << property.name();
     }
 }
 
@@ -295,9 +352,16 @@ TEST_F(TestQMLHttpRequest, RejectsInvalidOptionsAndReportsTransferFailures)
                         timeout: -1
                     })
                     property bool dispatched: false
+                    property int callbackState: -1
+                    property string callbackError: ""
 
                     Component.onCompleted: {
                         const request = root.request;
+                        request.onFinished = function()
+                        {
+                            root.callbackError = this.errorString;
+                            root.callbackState = this.state;
+                        };
                         const optionsError = request.errorString;
                         root.dispatched = optionsError !== ""
                             && !request.send() && request.errorString === optionsError
@@ -315,13 +379,20 @@ TEST_F(TestQMLHttpRequest, RejectsInvalidOptionsAndReportsTransferFailures)
 
         auto* const request = qobject_cast<Request*>(object->property("request").value<QObject*>());
         ASSERT_TRUE(request);
-        QSignalSpy finished(request, &Request::finished);
+        EXPECT_EQ(object->property("callbackState").toInt(), -1);
+        QSignalSpy downloading(request, &Request::downloadingChanged);
+        manager->reply->downloadProgress(1, 10);
+        ASSERT_TRUE(downloading.wait(1000));
+        EXPECT_TRUE(request->downloading());
+        QSignalSpy callback(object.get(), SIGNAL(callbackStateChanged()));
         manager->reply->finish(error);
-        ASSERT_TRUE(finished.wait(1000));
-        EXPECT_EQ(request->state(),
-                  error == QNetworkReply::TimeoutError ? Request::TimedOut
-                                                       : Request::TransportError);
-        EXPECT_FALSE(request->errorString().isEmpty());
+        ASSERT_TRUE(callback.wait(1000));
+        const auto expectedState =
+            error == QNetworkReply::TimeoutError ? Request::TimedOut : Request::TransportError;
+        EXPECT_EQ(object->property("callbackState").toInt(), expectedState);
+        EXPECT_EQ(request->state(), expectedState);
+        EXPECT_FALSE(object->property("callbackError").toString().isEmpty());
+        EXPECT_FALSE(request->downloading());
     }
 }
 

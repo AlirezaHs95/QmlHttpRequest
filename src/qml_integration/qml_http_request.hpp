@@ -1,8 +1,8 @@
 #pragma once
 
 #include "qml_http_request_global.hpp"
-#include "http_request.hpp"
-#include "http_reply.hpp"
+#include "http/http_request.hpp"
+#include "http/http_reply.hpp"
 
 #include <QVariantList>
 #include <QJSValue>
@@ -41,6 +41,8 @@ class QHR_EXPORT QMLHttpRequest final : public QObject
     Q_PROPERTY(QUrl responseUrl READ responseUrl NOTIFY responseChanged)
     Q_PROPERTY(QString responseText READ responseText NOTIFY responseChanged)
     Q_PROPERTY(QByteArray responseBody READ responseBody NOTIFY responseChanged)
+    Q_PROPERTY(QJSValue onFinished READ onFinished WRITE setOnFinished NOTIFY onFinishedChanged)
+    Q_PROPERTY(bool downloading READ downloading NOTIFY downloadingChanged)
 
 public:
     enum State {
@@ -87,6 +89,10 @@ public:
     [[nodiscard]] double bytesTotalToSend() const;
     [[nodiscard]] double bytesReceived() const;
     [[nodiscard]] double bytesTotalToReceive() const;
+
+    /*! \brief Returns true after the first response bytes arrive and while the transfer runs. */
+    [[nodiscard]] bool downloading() const;
+
     [[nodiscard]] double elapsedMs() const;
     [[nodiscard]] int statusCode() const;
     [[nodiscard]] QVariantList responseHeaders() const;
@@ -96,15 +102,26 @@ public:
     [[nodiscard]] QString responseText() const;
     [[nodiscard]] QByteArray responseBody() const;
 
+    /*! \brief Returns the completion callback or null if it is unset. */
+    [[nodiscard]] QJSValue onFinished() const;
+
+    /*!
+     * \brief Sets the callback invoked once after a dispatched transfer reaches a terminal state.
+     * The callback receives the request as its JavaScript this value and takes no arguments.
+     * A non-callable value clears the callback.
+     */
+    void setOnFinished(const QJSValue& callback);
+
 signals:
     void stateChanged();
     void errorStringChanged();
     void uploadProgressChanged();
     void downloadProgressChanged();
+    void downloadingChanged();
     void elapsedMsChanged();
     void metadataChanged();
     void responseChanged();
-    void finished();
+    void onFinishedChanged();
 
 private:
     bool configureFromOptions(const QVariantMap& options);
@@ -116,10 +133,12 @@ private:
     QVariant m_body;
     State m_state { Idle };
     bool m_dispatching { false };
+    bool m_downloading { false };
     QString m_errorString;
     std::optional<HttpResponse> m_response;
     std::unique_ptr<HttpReply> m_reply;
     QTimer m_elapsedUpdates;
+    QJSValue m_onFinished { QJSValue::NullValue };
 };
 
 } // namespace qhr

@@ -10,7 +10,7 @@ QMLHttpRequest is a QML module for making asynchronous HTTP requests from Qt app
 ## Request Workflow
 
 1. Create a request with `new QMLHttpRequest(options)` or call `open(method, url)` on a new `QMLHttpRequest()` and configure it with `setRequestHeader()` and `setTimeout()`.
-2. Connect to `finished` and keep a reference to the request for the lifetime of the transfer.
+2. Assign a function to `onFinished` and keep a reference to the request for the lifetime of the transfer.
 3. Call `send()` to start the request. Read the state, progress, and response through read-only properties.
 
 ## Supported Platforms
@@ -21,7 +21,7 @@ QMLHttpRequest is a QML module for making asynchronous HTTP requests from Qt app
 | Qt 6 | Builds as a QML module with `qt_add_qml_module()`. |
 | Qt 5 | The source contains a separate registration path. Compatibility is unverified in the current checkout. |
 
-The repository does not publish an operating-system support matrix. See the [build configuration](../CMakeLists.txt) and [QML registration code](../src/qml_http_request.cpp).
+The repository does not publish an operating-system support matrix. See the [build configuration](../CMakeLists.txt) and [QML registration code](../src/qml_integration/qml_http_request.cpp).
 
 ## Tested Platforms
 
@@ -56,5 +56,5 @@ The [unit tests](../tests/CMakeLists.txt) cover module import, JavaScript constr
 | `HttpRequest` | The internal C++ request configuration. |
 | `HttpReply` | The internal C++ handle for an active transfer and its completion. |
 | `HttpResponse` | The internal snapshot of the response body, URL, headers, and HTTP status. |
-| `state` | The facade's lifecycle property. The `finished` signal runs once the terminal state and response are available. |
+| `state` | The facade's lifecycle property. The `onFinished` callback runs once the terminal state and any response are available. |
 | `multipart/form-data` | An HTTP body format that sends form fields and file contents as separate parts of one request. |

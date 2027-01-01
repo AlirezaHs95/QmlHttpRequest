@@ -28,10 +28,11 @@ const request = new QMLHttpRequest();
 if (request.open("POST", "https://example.org")
         && request.setRequestHeader("Accept", "application/json")
         && request.setTimeout(20000)) {
-    request.finished.connect(function()
+    request.onFinished = function()
     {
         console.log(request.statusCode, request.responseText, request.errorString);
-    });
+        request.onFinished = null;
+    };
     request.send({ value: 42 });
 }
 ```
@@ -47,20 +48,23 @@ const request = new QMLHttpRequest({
     body: { value: 42 }
 });
 
-request.finished.connect(function()
+request.onFinished = function()
 {
     console.log(request.statusCode, request.responseText, request.errorString);
-});
+    request.onFinished = null;
+};
 request.send();
 ```
 
-Keep a reference to the request until `finished` is emitted, for example in a QML property. Each instance handles one asynchronous transfer. The request's response, state, and progress properties are read-only.
+Keep a reference to the request until it reaches a terminal state, for example in a QML property. Each instance handles one asynchronous transfer. The request's response, state, and progress properties are read-only.
 
 - Supported methods are `GET`, `POST`, `PUT`, `PATCH`, and `DELETE`, case-insensitively. The constructor defaults to `GET`. The URL must be absolute and use HTTP or HTTPS.
 - The timeout measures inactivity in whole milliseconds. It defaults to 30,000. Use `0` to clear the request-specific timeout.
 - `open()` starts a fresh configuration and keeps the timeout. `setRequestHeader()` replaces a header case-insensitively once a URL is configured.
 - `send(body)` overrides any constructor body. Objects and arrays are serialized as JSON, and strings are sent as UTF-8. Pass `null` to send an empty body.
 - The setup methods and `send()` return a boolean. Invalid options leave the request idle and set `errorString`. A failed dispatch leaves the request idle for retry.
+- Assign a function to `onFinished` before sending. It runs once when a dispatched transfer completes, fails, times out, or is aborted. The final state and any response are available on `this` in a regular JavaScript function. Assign `null` to clear the callback.
+- The read-only `downloading` property is `true` once the request reports receiving response bytes. It returns to `false` when the transfer ends. A response with no body leaves it `false`.
 
 ### Multipart uploads
 

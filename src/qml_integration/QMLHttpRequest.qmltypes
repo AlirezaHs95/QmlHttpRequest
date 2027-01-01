@@ -136,14 +136,31 @@ Module {
             index: 13
             isReadonly: true
         }
+        Property {
+            name: "onFinished"
+            type: "QJSValue"
+            read: "onFinished"
+            write: "setOnFinished"
+            notify: "onFinishedChanged"
+            index: 14
+        }
+        Property {
+            name: "downloading"
+            type: "bool"
+            read: "downloading"
+            notify: "downloadingChanged"
+            index: 15
+            isReadonly: true
+        }
         Signal { name: "stateChanged" }
         Signal { name: "errorStringChanged" }
         Signal { name: "uploadProgressChanged" }
         Signal { name: "downloadProgressChanged" }
+        Signal { name: "downloadingChanged" }
         Signal { name: "elapsedMsChanged" }
         Signal { name: "metadataChanged" }
         Signal { name: "responseChanged" }
-        Signal { name: "finished" }
+        Signal { name: "onFinishedChanged" }
         Method {
             name: "open"
             type: "bool"
