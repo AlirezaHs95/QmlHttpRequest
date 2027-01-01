@@ -27,6 +27,7 @@ set(QHR_ENABLE_TESTING
     CACHE BOOL "Enable unit testing. Note that Google test library must be
     installed on properly configrued on your sysytem"
 )
+option(QHR_BUILD_EXMAPLES "Build examples" ON)
 option(ENABLE_SANITIZERS "Enable Clang sanitizers" ON)
 option(ENABLE_CLANG_TIDY "Enable Clang Tidy" ON)
 
@@ -116,4 +117,8 @@ target_link_libraries(${MAIN_TARGET_NAME} PUBLIC
 if (QHR_ENABLE_TESTING)
     # Add tests subdirectory
     add_subdirectory(tests/)
+endif()
+
+if (QHR_BUILD_EXMAPLES)
+    add_subdirectory(examples/)
 endif()
